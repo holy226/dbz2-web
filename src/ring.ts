@@ -21,6 +21,14 @@ export class Ring {
     }
   }
 
+  /** 오래된 것을 버려 maxFrames 이하로 줄인다. */
+  trim(maxFrames: number): void {
+    if (this.count <= maxFrames) return;
+    const drop = this.count - maxFrames;
+    this.head = (this.head + drop) % this.cap;
+    this.count = maxFrames;
+  }
+
   /** out을 채우고 실제로 읽은 프레임 수를 돌려준다. 모자란 부분은 0. */
   pull(out: Float32Array): number {
     const want = out.length >> 1;

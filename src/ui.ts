@@ -57,6 +57,7 @@ export function choose(input: Input, title: string, items: string[], opts: { can
     let raf = 0;
     const done = (v: number) => {
       cancelAnimationFrame(raf);
+      input.suppressHeld();
       closeOverlay();
       resolve(v);
     };

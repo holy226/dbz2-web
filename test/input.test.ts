@@ -63,4 +63,14 @@ describe('입력', () => {
     expect(b.changed).toBe('disconnected');
     expect(i.poll([null]).changed).toBe(null);
   });
+
+  it('suppressHeld: 메뉴를 닫은 버튼은 뗄 때까지 게임에 안 간다', () => {
+    const i = new Input();
+    i.poll([pad(M.a)]);
+    i.suppressHeld();
+    expect(i.poll([pad(M.a, M.up)]).buttons).toBe(0);
+    expect(i.poll([pad(M.a, M.up)]).buttons).toBe(0);
+    expect(i.poll([pad()]).buttons).toBe(0);
+    expect(i.poll([pad(M.a)]).buttons).toBe(1 << Bit.A);
+  });
 });

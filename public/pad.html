@@ -20,6 +20,7 @@
 </style>
 </head>
 <body>
+<a id="back" href="./" style="display:block;padding:12px;margin-bottom:10px;border-radius:10px;background:#f39c12;color:#111;font-weight:700;text-align:center;text-decoration:none">← 게임으로 돌아가기 (패드: Select+Start)</a>
 <h1>FlipPad 확인</h1>
 <div class="env" id="env"></div>
 <div>버튼을 하나씩 눌러 보세요. 패드가 안 보이면 아무 버튼이나 한 번 누르세요.</div>
@@ -45,6 +46,7 @@
         const now = p.buttons.map((b) => b.pressed);
         now.forEach((on, i) => { if (on && !was[i]) document.getElementById('last').textContent = `마지막으로 누른 버튼: ${i}`; });
         prev[p.index] = now;
+        if (now[8] && now[9]) { location.href = './'; return; }
         d.innerHTML = `<div class="id">[${p.index}] ${p.id}</div><div>mapping: ${p.mapping || '없음'} · 버튼 ${p.buttons.length}개 · 축 ${p.axes.length}개</div>`;
         const g = document.createElement('div'); g.className = 'grid';
         p.buttons.forEach((b, i) => { const c = document.createElement('div'); c.className = 'b' + (b.pressed ? ' on' : ''); c.textContent = `${i}` + (b.value > 0 && b.value < 1 ? ` ${b.value.toFixed(2)}` : ''); g.appendChild(c); });

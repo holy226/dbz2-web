@@ -60,43 +60,71 @@ async function main() {
   const settings: Settings = await store.getSettings();
   audio.setMuted(!settings.sound);
 
-  const record = () => ({ version: STATE_VERSION, coreBuild: CORE_BUILD, patch: '', created: Date.now(), data: core.save() });
-  const saveTo = (slot: Slot) => store.putState(slot, record());
+  const record = () => ({
+    version: STATE_VERSION, coreBuild: CORE_BUILD, romSha1: rom.sha1, patch: '', created: Date.now(), data: core.save(),
+  });
+  /** 저장. 실패하면 알리고 false. */
+  const saveTo = async (slot: Slot): Promise<boolean> => {
+    try {
+      await store.putState(slot, record());
+      return true;
+    } catch (e) {
+      toast('저장 실패: ' + (e as Error).message, 4000);
+      return false;
+    }
+  };
+  const reasonText = (r: 'none' | 'old-version' | 'other-rom') =>
+    r === 'none' ? '빠른 저장이 없습니다' : r === 'other-rom' ? '다른 ROM의 저장이라 불러올 수 없습니다' : '이전 버전 저장이라 불러올 수 없습니다';
 
-  const auto = await store.getState('auto', CORE_BUILD);
+  const auto = await store.getState('auto', CORE_BUILD, rom.sha1);
   if (auto.ok) {
     const c = await choose(input, '격신 프리저 2', ['이어하기', '처음부터'],
       { note: `마지막 자동 저장: ${new Date(auto.state.created).toLocaleString('ko-KR')}` });
-    if (c === 0) core.load(auto.state.data);
-  } else if (auto.reason === 'old-version') {
-    await choose(input, '이전 버전 저장이라 불러올 수 없습니다', ['처음부터 시작']);
+    if (c === 0) {
+      try { core.load(auto.state.data); } catch (e) { toast((e as Error).message + ' — 처음부터 시작합니다', 4000); }
+    }
+  } else if (auto.reason !== 'none') {
+    await choose(input, reasonText(auto.reason), ['처음부터 시작']);
   }
 
   if (audio.state !== 'running') await tapToStart();
   await audio.resume();
 
   let inMenu = false;
-  const quickSave = async () => { await saveTo('quick'); toast('저장했습니다'); };
+  const quickSave = async () => { if (await saveTo('quick')) toast('저장했습니다'); };
   const quickLoad = async () => {
-    const r = await store.getState('quick', CORE_BUILD);
-    if (r.ok) { core.load(r.state.data); loop.draw(); toast('불러왔습니다'); }
-    else toast(r.reason === 'none' ? '빠른 저장이 없습니다' : '이전 버전 저장이라 불러올 수 없습니다');
+    try {
+      const r = await store.getState('quick', CORE_BUILD, rom.sha1);
+      if (r.ok) { core.load(r.state.data); loop.draw(); toast('불러왔습니다'); }
+      else toast(reasonText(r.reason));
+    } catch (e) {
+      toast('불러오기 실패: ' + (e as Error).message, 4000);
+    }
   };
   const toggleSpeed = async () => {
     loop.speed = settings.speed = settings.speed === 1 ? 2 : 1;
-    await store.putSettings(settings);
+    await store.putSettings(settings).catch(() => {});
     toast(`배속 ${settings.speed}×`);
   };
   const toggleSound = async () => {
     settings.sound = !settings.sound;
     audio.setMuted(!settings.sound);
-    await store.putSettings(settings);
+    await store.putSettings(settings).catch(() => {});
     toast(settings.sound ? '소리 켬' : '소리 끔');
   };
 
   const menu = async () => {
+    if (inMenu) return;
     inMenu = true;
     loop.stop();
+    try {
+      await menuItems();
+    } finally {
+      inMenu = false;
+      if (!document.hidden) loop.start();
+    }
+  };
+  const menuItems = async () => {
     for (;;) {
       const c = await choose(input, '일시정지', [
         '이어하기', '빠른 저장', '빠른 불러오기',
@@ -118,8 +146,6 @@ async function main() {
       }
       break;
     }
-    inMenu = false;
-    if (!document.hidden) loop.start();
   };
 
   const loop = new Loop(core, input, audio, document.getElementById('screen') as HTMLCanvasElement, {
@@ -134,16 +160,20 @@ async function main() {
   });
   loop.speed = settings.speed;
 
+  let savedOnHide = false;
   const hide = () => {
-    if (!loop.running) return;
     loop.stop();
+    if (savedOnHide) return; // 메뉴가 열려 있어도 저장, 두 번은 안 함
+    savedOnHide = true;
     void saveTo('auto');
   };
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) hide();
-    else if (!inMenu) loop.start();
-  });
+  const show = () => {
+    savedOnHide = false;
+    if (!inMenu && !document.hidden) loop.start();
+  };
+  document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
   window.addEventListener('pagehide', hide);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
 
   loop.draw();
   loop.start();

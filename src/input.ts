@@ -37,11 +37,15 @@ export class Input {
   private keys = new Set<string>();
   private prev = new Set<Hotkey>();
   private wasConnected = false;
+  private suppress = 0;
 
   constructor(private map: PadMap = FLIPPAD) {}
 
   keyDown(code: string): void { this.keys.add(code); }
   keyUp(code: string): void { this.keys.delete(code); }
+
+  /** 지금 눌린 게임 버튼은 뗄 때까지 무시한다(메뉴를 닫은 A/B가 게임에 들어가지 않게). */
+  suppressHeld(): void { this.suppress = 0x1ff; }
 
   poll(pads: (Gamepad | null)[]): {
     buttons: number; hotkeys: Hotkey[]; connected: boolean;
@@ -65,6 +69,9 @@ export class Input {
       held.add('menu');
       buttons &= ~combo;
     }
+
+    this.suppress &= buttons;
+    buttons &= ~this.suppress;
 
     const hotkeys = [...held].filter((h) => !this.prev.has(h));
     this.prev = held;

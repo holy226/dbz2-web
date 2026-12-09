@@ -37,6 +37,7 @@ export class Loop {
   private ctx: CanvasRenderingContext2D;
   private img: ImageData;
   private frameMs: number;
+  private feed = true; // 2×에서는 두 번째 run의 소리를 버린다
 
   constructor(private core: Core, private input: Input, audio: Audio,
               canvas: HTMLCanvasElement, private hooks: LoopHooks) {
@@ -45,7 +46,7 @@ export class Loop {
     this.ctx = canvas.getContext('2d')!;
     this.img = this.ctx.createImageData(256, 240);
     this.frameMs = 1000 / core.fps;
-    core.onSound = (s) => audio.push(s, core.sampleRate);
+    core.onSound = (s) => { if (this.feed) audio.push(s, core.sampleRate); };
   }
 
   get running(): boolean { return this.raf !== 0; }
@@ -83,7 +84,11 @@ export class Loop {
     const r = this.input.poll(navigator.getGamepads?.() ?? []);
     if (r.changed) this.hooks.onPadChange(r.changed);
     for (let s = 0; s < steps; s++) {
-      for (let k = 0; k < this.speed; k++) this.core.run(r.buttons);
+      for (let k = 0; k < this.speed; k++) {
+        this.feed = k === 0;
+        this.core.run(r.buttons);
+      }
+      this.feed = true;
     }
     this.draw();
     for (const h of r.hotkeys) this.hooks.onHotkey(h);

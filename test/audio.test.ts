@@ -26,4 +26,14 @@ describe('소리', () => {
     expect(new Ring(4).pull(out)).toBe(0);
     expect([...out]).toEqual([0, 0, 0, 0]);
   });
+
+  it('Ring.trim은 오래된 것을 버려 목표 길이로 줄인다', () => {
+    const r = new Ring(8);
+    r.push(new Float32Array([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]));
+    r.trim(2);
+    expect(r.size).toBe(2);
+    const out = new Float32Array(4);
+    r.pull(out);
+    expect([...out]).toEqual([4, 4, 5, 5]);
+  });
 });

@@ -8,10 +8,14 @@ declare class AudioWorkletProcessor { readonly port: MessagePort; }
 class Player extends AudioWorkletProcessor {
   private ring = new Ring(Math.round(sampleRate * 0.25));
   private tmp = new Float32Array(256);
+  private target = Math.round(sampleRate * 0.1); // 지연이 쌓이지 않게 약 100ms로 묶는다
 
   constructor() {
     super();
-    this.port.onmessage = (e: MessageEvent<Float32Array>) => this.ring.push(e.data);
+    this.port.onmessage = (e: MessageEvent<Float32Array>) => {
+      this.ring.push(e.data);
+      this.ring.trim(this.target);
+    };
   }
 
   process(_in: Float32Array[][], outputs: Float32Array[][]): boolean {

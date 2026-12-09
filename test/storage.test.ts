@@ -6,8 +6,8 @@ import { CORE_BUILD } from '../src/build-info';
 
 let n = 0;
 const fresh = () => Store.open(`t${n++}`);
-const st = (build: string, data = new Uint8Array([1, 2, 3])): StateRecord =>
-  ({ version: STATE_VERSION, coreBuild: build, patch: '', created: 1, data });
+const st = (build: string, data = new Uint8Array([1, 2, 3]), romSha1 = 'r1'): StateRecord =>
+  ({ version: STATE_VERSION, coreBuild: build, romSha1, patch: '', created: 1, data });
 
 describe('ROM 넣기', () => {
   it('.nes는 그대로, sha1은 소문자 16진수', async () => {
@@ -55,6 +55,21 @@ describe('Store', () => {
     const s = await fresh();
     await s.putState('quick', st('old-build'));
     expect(await s.getState('quick', CORE_BUILD)).toEqual({ ok: false, reason: 'old-version' });
+  });
+
+  it('다른 ROM의 세이브는 other-rom', async () => {
+    const s = await fresh();
+    await s.putState('auto', st(CORE_BUILD, undefined, 'r1'));
+    expect(await s.getState('auto', CORE_BUILD, 'r2')).toEqual({ ok: false, reason: 'other-rom' });
+    expect((await s.getState('auto', CORE_BUILD, 'r1')).ok).toBe(true);
+  });
+
+  it('ROM 정보가 없는 예전 세이브는 그대로 불러온다', async () => {
+    const s = await fresh();
+    const old = st(CORE_BUILD) as Partial<StateRecord>;
+    delete old.romSha1;
+    await s.putState('auto', old as StateRecord);
+    expect((await s.getState('auto', CORE_BUILD, 'r2')).ok).toBe(true);
   });
 
   it('설정 기본값과 저장', async () => {

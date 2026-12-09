@@ -5,7 +5,7 @@ export const KOREAN_ROM_SHA1 = '3dd3567bf4ffa3ec224df746bbc6f37dbc3c1ecb';
 export const STATE_VERSION = 1;
 
 export interface RomRecord { name: string; sha1: string; bytes: Uint8Array }
-export interface StateRecord { version: number; coreBuild: string; patch: string; created: number; data: Uint8Array }
+export interface StateRecord { version: number; coreBuild: string; romSha1?: string; patch: string; created: number; data: Uint8Array }
 export type Slot = 'quick' | 'auto';
 export interface Settings { speed: 1 | 2; sound: boolean }
 
@@ -53,11 +53,12 @@ export class Store {
   async getRom(): Promise<RomRecord | null> { return (await this.get<RomRecord>('rom')) ?? null; }
   putRom(r: RomRecord): Promise<void> { return this.put('rom', r); }
 
-  async getState(slot: Slot, coreBuild: string):
-    Promise<{ ok: true; state: StateRecord } | { ok: false; reason: 'none' | 'old-version' }> {
+  async getState(slot: Slot, coreBuild: string, romSha1?: string):
+    Promise<{ ok: true; state: StateRecord } | { ok: false; reason: 'none' | 'old-version' | 'other-rom' }> {
     const s = await this.get<StateRecord>('state:' + slot);
     if (!s) return { ok: false, reason: 'none' };
     if (s.version !== STATE_VERSION || s.coreBuild !== coreBuild) return { ok: false, reason: 'old-version' };
+    if (romSha1 !== undefined && s.romSha1 !== undefined && s.romSha1 !== romSha1) return { ok: false, reason: 'other-rom' };
     return { ok: true, state: s };
   }
   putState(slot: Slot, s: StateRecord): Promise<void> { return this.put('state:' + slot, s); }
