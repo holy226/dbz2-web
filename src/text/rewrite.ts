@@ -50,7 +50,7 @@ export class Rewriter {
   private menu = new Set<string>();
 
   constructor(tsv: string) {
-    const rows = tsv.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.split('\t')).filter((r) => r.length >= 3)
+    const rows = tsv.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.split('\t')).filter((r) => r.length >= 3)
       .map(([k, b, t, ...rest]) => [k, b, fixText(t), ...rest]);
     const names = new Map<number, string>();
     for (const [key, bytes, text] of rows) {
