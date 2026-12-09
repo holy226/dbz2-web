@@ -40,7 +40,25 @@ export function width(s: string, size: number): number {
   return n;
 }
 
-export function line(_ctx: CanvasRenderingContext2D, _s: string, _ink: string, _x: number, _midY: number,
-                     _size: number, _width: number): void {
-  throw new Error('Task 5');
+/** 정수 색(0xAARRGGBB) → CSS 색. */
+export function css(v: number): string {
+  return '#' + (v & 0xffffff).toString(16).padStart(6, '0');
+}
+
+/**
+ * 한 줄을 굵은 Pretendard로 그린다. midY는 줄의 세로 가운데, width를 넘으면 가로로 눌러 맞춘다.
+ * 원본은 글꼴 상단을 midY - (ascent - 0.35)·size에 두므로 기준선은 midY + 0.35·size다.
+ */
+export function line(ctx: CanvasRenderingContext2D, s: string, ink: string, x: number, midY: number,
+                     size: number, width: number): void {
+  if (!s) return;
+  ctx.save();
+  ctx.font = `bold ${size}px ${FONT_FAMILY}`;
+  ctx.fillStyle = ink;
+  ctx.textBaseline = 'alphabetic';
+  const sx = Math.min(1, width / Math.max(1, ctx.measureText(s).width));
+  ctx.translate(x, midY + 0.35 * size);
+  ctx.scale(sx, 1);
+  ctx.fillText(s, 0, 0);
+  ctx.restore();
 }

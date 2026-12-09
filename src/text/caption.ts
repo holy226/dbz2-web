@@ -1,12 +1,18 @@
 // 격신프리저HD 개정판 Caption.cs에서 옮김 (GPL v2). Frame(대화창 테두리 꾸미기)은 옮기지 않음.
 // 화면의 대화창을 찾아 지금 대사가 text.tsv의 어느 줄인지 알아내고, 다듬은 문장으로 그린다.
 import { Hangul } from './hangul';
-import { fix, width as textWidth } from './pret';
+import { fix, line, width as textWidth } from './pret';
 
 interface Row { text: string; bytes: number[]; pattern: number[] }
 export interface Rect { x: number; y: number; w: number; h: number }
 
-const CREAM = 16242853; // 대화창 바탕 0xF7D7A5
+const CREAM = 16242853; // 대화창 바탕 0xF7D8A5
+const EDGE = 16744816; // 대화창 테두리 0xFF8170
+const INK = '#0c1b2d'; // (12,27,45)
+const PAPER = '#ffefcf'; // (255,239,207)
+const NAME_INK = '#0c6179'; // (12,97,121)
+const DAMAGE_INK = '#a6301f'; // (166,48,31)
+const MARK = '#ff8463'; // (255,132,99)
 const f = Math.fround;
 
 function hexBytes(s: string): number[] {
@@ -264,5 +270,118 @@ export class Caption {
         }
       }
     }
+  }
+
+  /**
+   * 대화창 바탕을 덮고 다듬은 문장을 그린다. 글자는 layer(1024×960 보조 캔버스)에 먼저 그리고,
+   * 대화창 안에 겹친 그림(캐릭터·커서) 칸을 지운 뒤 ctx에 합친다.
+   */
+  paint(ctx: CanvasRenderingContext2D, layer: CanvasRenderingContext2D, rgb: Int32Array, now: number, typing: boolean): void {
+    this.fadeRect = null;
+    if (this.message === '') return;
+    const { x, y, w: width, h: height } = this.area;
+    const right = x + width;
+    if (width >= 180 && right < 251 && (rgb[y * 256 + right] & 0xffffff) === EDGE) {
+      for (let i = y + 2; i < y + height - 3; i++) {
+        const p = i * 256 + right;
+        if ((rgb[p + 1] & 0xffffff) === CREAM || (rgb[p + 2] & 0xffffff) === CREAM
+          || (rgb[p + 3] & 0xffffff) === CREAM || (rgb[p + 4] & 0xffffff) === CREAM) {
+          // 원본은 여기서 HD 층을 투명하게 지우지만, 웹은 아래가 NES 화면 그대로라 칠하기만 옮긴다.
+          ctx.fillStyle = INK;
+          ctx.fillRect((right + 2) * 4, i * 4, 4, 4);
+          ctx.fillStyle = MARK;
+          ctx.fillRect(right * 4, i * 4, 8, 4);
+        }
+      }
+    }
+    const parts = this.message.split('|');
+    const choices = Math.min(this.choices, parts.length - 1);
+    const text = parts.slice(0, parts.length - choices).join('|');
+    const top = (y + 4) * 4;
+    const room = width * 4 - 76;
+    let space = choices > 0 ? (this.choiceY[0] - y - 5) * 4 : (height - 8) * 4;
+    if (space < 40) space = 40;
+    let size = 40;
+    let lines = wrap(text, size, room);
+    while (size > 30 && lines.length * size * 1.17 > space) {
+      size -= 2;
+      lines = wrap(text, size, room);
+    }
+    if (lines.length * size * 1.12 > space) lines = wrap(text.split('|').join(' '), size, room);
+    if (lines.length === 0) return;
+    const step = Math.min(62, Math.fround(space / lines.length));
+    const total = lines.reduce((n, v) => n + v.length, 0)
+      + parts.slice(parts.length - choices).reduce((n, v) => n + v.length, 0);
+    let left = this.progress >= 1 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.ceil(Math.fround(total * this.progress)));
+
+    const rect = { x: x * 4 + 4, y: y * 4 + 4, w: width * 4 - 8, h: height * 4 - 15 };
+    if (this.key === 572950) rect.h = Math.min(rect.h, 70);
+    layer.clearRect(rect.x, rect.y, rect.w, rect.h);
+    layer.save();
+    layer.beginPath();
+    layer.rect(rect.x, rect.y, rect.w, rect.h);
+    layer.clip();
+    layer.fillStyle = PAPER;
+    layer.fillRect(rect.x, rect.y, rect.w, rect.h);
+    if (this.key !== this.oldKey || this.shown !== this.lastCount) {
+      this.fadeStart = now;
+      this.lastCount = this.shown;
+      this.oldKey = this.key;
+    }
+    let midY = Math.fround(top + step * 0.61);
+    for (const item of lines) {
+      if (left <= 0) break;
+      const part = item.substring(0, Math.min(item.length, left));
+      left -= item.length;
+      const quote = item.indexOf(' “');
+      if (quote > 0 && quote < 14) {
+        const nameW = Math.min(Math.trunc(textWidth(item.substring(0, quote), size)), Math.trunc(room / 2));
+        line(layer, part.substring(0, Math.min(part.length, quote)), NAME_INK, x * 4 + 38, midY, size, nameW);
+        if (part.length > quote) line(layer, part.substring(quote), INK, x * 4 + 38 + nameW, midY, size, room - nameW);
+      } else {
+        line(layer, part, item.startsWith('피해량') ? DAMAGE_INK : INK, x * 4 + 38, midY, size, room);
+      }
+      if (left <= 0 && typing && this.progress < 1 && part.length > 0) {
+        const pw = Math.trunc(Math.min(room, textWidth(part, size)));
+        this.fadeRect = { x: x * 4 + 38 + Math.max(0, pw - size), y: Math.trunc(midY) - size / 2 - 4, w: size, h: size + 8 };
+      }
+      midY += step;
+    }
+    for (let c = 0; c < choices; c++) {
+      if (left <= 0) break;
+      const cells = parts[parts.length - choices + c].trim().split(/\s{2,}/);
+      const cy = this.choiceY[c] * 4 + 16;
+      for (let k = 0; k < cells.length; k++) {
+        if (left <= 0) break;
+        const cx = k === 0 ? x + 19 : this.choicesX[c];
+        const cw = (k === 0 && cells.length > 1 ? this.choicesX[c] - 10 : x + width - 3) - cx;
+        const word = cells[k].split('거부').join('아니요');
+        line(layer, word.substring(0, Math.min(left, word.length)), INK, cx * 4, cy, 36, Math.max(24, cw * 4));
+        left -= word.length;
+      }
+    }
+    layer.restore();
+    // 대화창 안의 바탕·검정이 아닌 칸(캐릭터, 커서)은 덮지 않는다.
+    for (let r = y; r < y + height; r++) {
+      for (let c = x; c < x + width; c++) {
+        const v = rgb[r * 256 + c] & 0xffffff;
+        if (v !== 0 && v !== CREAM) {
+          let e = c;
+          while (e + 1 < x + width && (rgb[r * 256 + e + 1] & 0xffffff) !== CREAM) e++;
+          layer.clearRect(c * 4 - 2, r * 4 - 2, (e - c + 1) * 4 + 4, 8);
+          c = e;
+        }
+      }
+    }
+    ctx.drawImage(layer.canvas, rect.x, rect.y, rect.w, rect.h, rect.x, rect.y, rect.w, rect.h);
+  }
+
+  /** 막 나온 글자를 잠깐 흐리게 덮어 한 자씩 나타나는 느낌을 낸다. */
+  fade(ctx: CanvasRenderingContext2D, time: number): void {
+    const r = this.fadeRect;
+    if (!r || this.message.length === 0 || time < this.fadeStart || time >= this.fadeStart + 0.055) return;
+    const a = Math.trunc(150 * (1 - (time - this.fadeStart) / 0.055));
+    ctx.fillStyle = `rgba(255,239,207,${a / 255})`;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
   }
 }

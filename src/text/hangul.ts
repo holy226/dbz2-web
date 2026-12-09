@@ -1,6 +1,7 @@
 // 격신프리저HD 개정판 Hangul.cs에서 옮김 (GPL v2).
 // NES 화면의 8×8 글자 칸을 알아보고, 고해상도 글꼴로 다시 그린다.
 import { CODES, PAIR, SINGLE } from './hangul-tables';
+import { css, fix, line, width } from './pret';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -125,7 +126,61 @@ export class Hangul {
     return s;
   }
 
-  draw(_ctx: CanvasRenderingContext2D, _rgb: Int32Array): void {
-    throw new Error('Task 5');
+  /** 알아본 글자를 줄 단위로 묶어, 바탕을 칠하고 고해상도 글꼴로 다시 쓴다(좌표는 4배 화면). */
+  draw(ctx: CanvasRenderingContext2D, rgb: Int32Array): void {
+    this.scan(rgb);
+    const letters = this.letters;
+    if (letters.length === 0) return;
+    let n = 0;
+    while (n < letters.length) {
+      const g = letters[n];
+      let i = n + 1;
+      const { x, y, paper } = g;
+      let right = x + g.cells;
+      for (; i < letters.length && letters[i].y === y && letters[i].paper === paper && letters[i].ink === g.ink; i++) {
+        const gap = letters[i].x - right;
+        if (gap !== 0) {
+          if (y < 14 || gap !== 1 || letters[i - 1].letter === ' ') break;
+          const t = match(rgb, 2048 * y + 8 * right);
+          if (t.id !== 1 || t.paper !== paper) break;
+        }
+        right = letters[i].x + letters[i].cells;
+      }
+      let pad = 0;
+      for (let j = 1; j <= 2 && border(rgb, 8 * y - j, 8 * x, 8 * right, paper) && border(rgb, 8 * y + 7 + j, 8 * x, 8 * right, paper); j++) pad++;
+      let top = 32 * y - pad * 2;
+      let tall = 32 + pad * 4;
+      if (y >= 14 && pad < 2 && border(rgb, 8 * y - 1, 8 * x, 8 * right, paper) && border(rgb, 8 * y - 2, 8 * x, 8 * right, paper)) {
+        top = 32 * y - 8;
+        tall = 40;
+      }
+      ctx.fillStyle = css(paper);
+      ctx.fillRect(x * 32, top, (right - x) * 32, tall);
+      let count = i - n;
+      if (letters[i - 1].letter === ' ') {
+        right--;
+        count--;
+      }
+      if (count > 0) {
+        let s = '';
+        for (let k = n; k < n + count; k++) {
+          if (k > n && letters[k].x > letters[k - 1].x + letters[k - 1].cells) s += ' ';
+          s += letters[k].letter;
+        }
+        const text = fix(s);
+        const size = y < 12 ? 33 : 38;
+        const room = Math.fround((right - x) * 32 - 2);
+        let left = x * 32;
+        if (text.length > 0 && text[0] >= '0' && text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
+        line(ctx, text, css(g.ink), left, top + tall * 0.5, size, room);
+      }
+      n = i;
+    }
   }
+}
+
+function border(rgb: Int32Array, y: number, x: number, end: number, bg: number): boolean {
+  if (y < 0 || y >= 240) return false;
+  for (let i = y * 256 + x; i < y * 256 + end; i++) if (rgb[i] !== bg) return false;
+  return true;
 }
