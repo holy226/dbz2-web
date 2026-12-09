@@ -129,3 +129,43 @@ export function tapToStart(): Promise<void> {
     o.addEventListener('pointerup', () => { closeOverlay(); resolve(); }, { once: true });
   });
 }
+
+/** 파일 하나를 고르게 한다(파일 선택은 화면 탭이 필요하다). 취소하면 null. */
+export function pickFile(opts: { title: string; text: string; accept: string; button: string }):
+  Promise<{ name: string; bytes: Uint8Array } | null> {
+  const o = overlay();
+  const box = document.createElement('div');
+  box.className = 'box';
+  const h = document.createElement('h2');
+  h.textContent = opts.title;
+  const p = document.createElement('p');
+  p.textContent = opts.text;
+  const file = document.createElement('input');
+  file.type = 'file';
+  file.accept = opts.accept;
+  file.hidden = true;
+  const pick = document.createElement('button');
+  pick.className = 'sel';
+  pick.textContent = opts.button;
+  pick.onclick = () => file.click();
+  const cancel = document.createElement('button');
+  cancel.textContent = '취소';
+  box.append(h, p, pick, cancel, file);
+  o.append(box);
+  return new Promise((resolve) => {
+    const done = (v: { name: string; bytes: Uint8Array } | null) => {
+      window.removeEventListener('keydown', onKey);
+      closeOverlay();
+      resolve(v);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape') done(null); };
+    window.addEventListener('keydown', onKey);
+    cancel.onclick = () => done(null);
+    file.onchange = async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      pick.textContent = '읽는 중…';
+      done({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+    };
+  });
+}

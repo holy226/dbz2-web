@@ -74,9 +74,29 @@ describe('Store', () => {
 
   it('설정 기본값과 저장', async () => {
     const s = await fresh();
-    expect(await s.getSettings()).toEqual({ speed: 1, sound: true });
-    await s.putSettings({ speed: 2, sound: false });
-    expect(await s.getSettings()).toEqual({ speed: 2, sound: false });
+    expect(await s.getSettings()).toEqual({ speed: 1, sound: true, text: 'hd' });
+    await s.putSettings({ speed: 2, sound: false, text: 'hd' });
+    expect(await s.getSettings()).toEqual({ speed: 2, sound: false, text: 'hd' });
+  });
+
+  it('settings keep text mode', async () => {
+    const name = `t${n++}`;
+    const s = await Store.open(name);
+    await s.putSettings({ speed: 1, sound: true, text: 'original' });
+    expect((await Store.open(name).then((x) => x.getSettings())).text).toBe('original');
+  });
+
+  it('예전 설정(text 없음)은 고화질로 채운다', async () => {
+    const s = await fresh();
+    await s.putSettings({ speed: 2, sound: true } as never);
+    expect((await s.getSettings()).text).toBe('hd');
+  });
+
+  it('대사 파일 저장과 읽기', async () => {
+    const s = await fresh();
+    expect(await s.getTsv()).toBeNull();
+    await s.putTsv('a	b');
+    expect(await s.getTsv()).toBe('a	b');
   });
 
   it('CORE_BUILD에 코어 커밋이 들어 있다', () => {

@@ -7,9 +7,10 @@ export const STATE_VERSION = 1;
 export interface RomRecord { name: string; sha1: string; bytes: Uint8Array }
 export interface StateRecord { version: number; coreBuild: string; romSha1?: string; patch: string; created: number; data: Uint8Array }
 export type Slot = 'quick' | 'auto';
-export interface Settings { speed: 1 | 2; sound: boolean }
+/** text: 글자 표시('hd' 고해상도 덧그리기, 'original' 패미컴 원본) */
+export interface Settings { speed: 1 | 2; sound: boolean; text: 'hd' | 'original' }
 
-const DEFAULT_SETTINGS: Settings = { speed: 1, sound: true };
+const DEFAULT_SETTINGS: Settings = { speed: 1, sound: true, text: 'hd' };
 
 export async function sha1Hex(b: Uint8Array): Promise<string> {
   const d = await crypto.subtle.digest('SHA-1', b as BufferSource);
@@ -67,6 +68,10 @@ export class Store {
     return { ...DEFAULT_SETTINGS, ...(await this.get<Settings>('settings')) };
   }
   putSettings(s: Settings): Promise<void> { return this.put('settings', s); }
+
+  /** 다듬은 대사 파일(text.tsv). 사용자 기기에만 둔다. */
+  async getTsv(): Promise<string | null> { return (await this.get<string>('tsv')) ?? null; }
+  putTsv(t: string): Promise<void> { return this.put('tsv', t); }
 }
 
 export async function requestPersist(): Promise<boolean> {

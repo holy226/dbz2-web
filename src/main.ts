@@ -5,7 +5,9 @@ import { Audio } from './audio';
 import { Loop } from './loop';
 import { CORE_BUILD } from './build-info';
 import { extractRom, KOREAN_ROM_SHA1, requestPersist, Store, STATE_VERSION, type Settings, type Slot } from './storage';
-import { choose, pickRom, tapToStart, toast } from './ui';
+import { choose, pickFile, pickRom, tapToStart, toast } from './ui';
+import { loadFont, TextOverlay } from './text/overlay';
+import { importTsv } from './text/tsv';
 
 const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
   || matchMedia('(display-mode: standalone)').matches;
@@ -106,6 +108,33 @@ async function main() {
     await store.putSettings(settings).catch(() => {});
     toast(`배속 ${settings.speed}×`);
   };
+  let fontOk = false;
+  const toggleText = async () => {
+    if (!fontOk) { toast('글꼴을 불러오지 못했습니다', 3000); return; }
+    settings.text = settings.text === 'hd' ? 'original' : 'hd';
+    textOverlay.mode = settings.text;
+    await store.putSettings(settings).catch(() => {});
+    loop.draw();
+    toast(settings.text === 'hd' ? '글자: 고화질' : '글자: 원본');
+  };
+  const addTsv = async () => {
+    const f = await pickFile({
+      title: '대사 파일 넣기',
+      text: '격신프리저HD 개정판의 text.tsv 또는 HD판 zip을 골라 주세요. 이 기기 안에만 저장됩니다.',
+      accept: '.tsv,.zip,.txt',
+      button: '파일 고르기',
+    });
+    if (!f) return;
+    try {
+      const t = await importTsv(store, f);
+      if (t === null) { toast('text.tsv를 찾지 못했습니다', 3000); return; }
+      textOverlay.setTsv(t);
+      loop.draw();
+      toast('대사 파일을 넣었습니다');
+    } catch (e) {
+      toast('대사 파일 저장 실패: ' + (e as Error).message, 4000);
+    }
+  };
   const toggleSound = async () => {
     settings.sound = !settings.sound;
     audio.setMuted(!settings.sound);
@@ -129,17 +158,21 @@ async function main() {
       const c = await choose(input, '일시정지', [
         '이어하기', '빠른 저장', '빠른 불러오기',
         `배속: ${settings.speed}×`, `소리: ${settings.sound ? '켬' : '끔'}`,
+        `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
+        textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         'ROM 다시 넣기', '패드 확인 페이지',
       ], { cancel: true });
       if (c === 1) await quickSave();
       else if (c === 2) await quickLoad();
       else if (c === 3) { await toggleSpeed(); continue; }
       else if (c === 4) { await toggleSound(); continue; }
-      else if (c === 5) {
+      else if (c === 5) { await toggleText(); continue; }
+      else if (c === 6) { await addTsv(); continue; }
+      else if (c === 7) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 6) {
+      } else if (c === 8) {
         await saveTo('auto');
         location.href = './pad.html';
         return;
@@ -159,6 +192,16 @@ async function main() {
     onAutosave() { void saveTo('auto'); },
   });
   loop.speed = settings.speed;
+
+  const layerCanvas = document.createElement('canvas');
+  layerCanvas.width = 1024;
+  layerCanvas.height = 960;
+  const textOverlay = new TextOverlay(layerCanvas.getContext('2d')!);
+  fontOk = await loadFont('./fonts/Pretendard-Bold.ttf');
+  if (!fontOk) toast('글꼴을 불러오지 못했습니다', 3000);
+  textOverlay.setTsv(await store.getTsv().catch(() => null));
+  textOverlay.mode = fontOk ? settings.text : 'original';
+  loop.overlay = textOverlay;
 
   let savedOnHide = false;
   const hide = () => {
