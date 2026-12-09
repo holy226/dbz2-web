@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
 
 const commit = readFileSync(new URL('./core/NESTOPIA_COMMIT', import.meta.url), 'utf8').trim()
@@ -8,4 +9,28 @@ export default defineConfig({
   define: {
     __CORE_BUILD__: JSON.stringify(commit + '-glue1'),
   },
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,wasm,png,webmanifest}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+      },
+      manifest: {
+        name: '격신 프리저 2',
+        short_name: '격신프리저2',
+        lang: 'ko',
+        display: 'standalone',
+        orientation: 'portrait',
+        start_url: './',
+        scope: './',
+        background_color: '#000000',
+        theme_color: '#000000',
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      },
+    }),
+  ],
 })
