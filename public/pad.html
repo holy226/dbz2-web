@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>패드 확인</title>
+<style>
+  body { margin: 0; padding: 12px; font: 15px/1.4 -apple-system, system-ui, sans-serif; background: #0d1620; color: #e6eef5; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  .env { font-size: 13px; color: #9fb3c4; margin-bottom: 10px; }
+  #last { font-size: 32px; font-weight: 700; color: #ffd36f; margin: 8px 0; min-height: 40px; }
+  #pads > div { border: 1px solid #2c4a5e; border-radius: 8px; padding: 8px; margin-bottom: 10px; }
+  .id { font-weight: 600; word-break: break-all; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; margin-top: 6px; }
+  .b { text-align: center; padding: 6px 0; border-radius: 6px; background: #1a2b38; font-variant-numeric: tabular-nums; }
+  .b.on { background: #ffd36f; color: #111; }
+  .axes { margin-top: 6px; font-size: 13px; color: #9fb3c4; }
+  #log { font-size: 12px; color: #9fb3c4; white-space: pre-wrap; max-height: 30vh; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>FlipPad 확인</h1>
+<div class="env" id="env"></div>
+<div>버튼을 하나씩 눌러 보세요. 패드가 안 보이면 아무 버튼이나 한 번 누르세요.</div>
+<div id="last"></div>
+<div id="pads">패드 없음</div>
+<div id="log"></div>
+<script>
+  const env = document.getElementById('env');
+  env.textContent = `보안 연결(isSecureContext): ${window.isSecureContext} · 홈 화면 앱(standalone): ${navigator.standalone === true} · Gamepad API: ${'getGamepads' in navigator}`;
+  const log = (s) => { const el = document.getElementById('log'); el.textContent = new Date().toLocaleTimeString() + ' ' + s + '\n' + el.textContent; };
+  addEventListener('gamepadconnected', (e) => log(`연결: [${e.gamepad.index}] ${e.gamepad.id} (mapping=${e.gamepad.mapping || '없음'})`));
+  addEventListener('gamepaddisconnected', (e) => log(`해제: [${e.gamepad.index}] ${e.gamepad.id}`));
+  const prev = {};
+  function frame() {
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    const box = document.getElementById('pads');
+    if (!pads.length) { box.textContent = '패드 없음'; }
+    else {
+      box.innerHTML = '';
+      for (const p of pads) {
+        const d = document.createElement('div');
+        const was = prev[p.index] || [];
+        const now = p.buttons.map((b) => b.pressed);
+        now.forEach((on, i) => { if (on && !was[i]) document.getElementById('last').textContent = `마지막으로 누른 버튼: ${i}`; });
+        prev[p.index] = now;
+        d.innerHTML = `<div class="id">[${p.index}] ${p.id}</div><div>mapping: ${p.mapping || '없음'} · 버튼 ${p.buttons.length}개 · 축 ${p.axes.length}개</div>`;
+        const g = document.createElement('div'); g.className = 'grid';
+        p.buttons.forEach((b, i) => { const c = document.createElement('div'); c.className = 'b' + (b.pressed ? ' on' : ''); c.textContent = `${i}` + (b.value > 0 && b.value < 1 ? ` ${b.value.toFixed(2)}` : ''); g.appendChild(c); });
+        d.appendChild(g);
+        const a = document.createElement('div'); a.className = 'axes'; a.textContent = '축: ' + p.axes.map((v, i) => `${i}=${v.toFixed(2)}`).join('  ');
+        d.appendChild(a);
+        box.appendChild(d);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>
