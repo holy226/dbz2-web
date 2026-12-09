@@ -36,6 +36,8 @@ export class Audio {
     return new Audio(ctx, node);
   }
 
+  get state(): AudioContextState { return this.ctx.state; }
+
   /** 사용자 입력(탭, 버튼) 안에서 불러야 iOS에서 소리가 난다. */
   async resume(): Promise<void> {
     if (this.ctx.state !== 'running') await this.ctx.resume();
