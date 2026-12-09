@@ -1,0 +1,8 @@
+node_modules/
+dist/
+local/
+*.nes
+*.zip
+Assets/
+core/.src/
+.superpowers/
