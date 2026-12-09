@@ -41,7 +41,29 @@ export function wrap(text: string, size: number, width: number): string[] {
 }
 
 const FORMAT_RE = /(\{[ABC]\}(?:\{N[123]\})?|\{N[123]\})(으로|로|[이가을를은는과와](?=$|[\s|.,!?…」]))?/g;
-const NAME_SLOTS = [32, 151, 42, 126, 68, 1, 63, 2, 152];
+export const NAME_SLOTS = [32, 151, 42, 126, 68, 1, 63, 2, 152];
+
+/** 웹 추가: HD판 PC 키 안내(X 키 = 패미컴 B 버튼)를 이 앱의 버튼 이름으로. */
+export function forApp(message: string): string {
+  return message.replace(/X를 (누르|눌러)/g, 'B 버튼을 $1');
+}
+
+/** {A}{B}{C}·{N1}~{N3} 자리에 이름·숫자를 넣고 받침에 맞춰 조사를 붙인다. */
+export function formatTemplate(template: string, who: string[], n: string[]): string {
+  return template.replace(FORMAT_RE, (_m, g1: string, g2: string | undefined) => {
+    let text: string;
+    if (g1[1] === 'N') {
+      text = n[g1.charCodeAt(2) - 49] ?? '';
+    } else {
+      text = who[g1.charCodeAt(1) - 65] ?? '';
+      if (g1.length > 3) {
+        const num = n[g1.charCodeAt(5) - 49] ?? '';
+        if (num !== '') text = text + ' ' + num + '번';
+      }
+    }
+    return attach(text, g2 ?? '');
+  });
+}
 
 export class Caption {
   private book = new Map<number, Row>();
@@ -118,19 +140,7 @@ export class Caption {
   }
 
   format(template: string, who: string[], n: string[]): string {
-    return template.replace(FORMAT_RE, (_m, g1: string, g2: string | undefined) => {
-      let text: string;
-      if (g1[1] === 'N') {
-        text = n[g1.charCodeAt(2) - 49];
-      } else {
-        text = who[g1.charCodeAt(1) - 65];
-        if (g1.length > 3) {
-          const num = n[g1.charCodeAt(5) - 49];
-          if (num !== '') text = text + ' ' + num + '번';
-        }
-      }
-      return attach(text, g2 ?? '');
-    });
+    return formatTemplate(template, who, n);
   }
 
   find(a: Int32Array, ram: Uint8Array | null): void {
@@ -282,7 +292,7 @@ export class Caption {
         }
       }
     }
-    const parts = this.message.split('|');
+    const parts = forApp(this.message).split('|');
     const choices = Math.min(this.choices, parts.length - 1);
     const text = parts.slice(0, parts.length - choices).join('|');
     const top = (y + 4) * 4;

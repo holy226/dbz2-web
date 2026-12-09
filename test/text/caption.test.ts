@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { Caption, attach, wrap } from '../../src/text/caption';
+import { Caption, attach, forApp, wrap } from '../../src/text/caption';
 
 const MINI_TSV = [
   '﻿N0\t01\t\t01',
@@ -47,5 +47,12 @@ describe('Caption', () => {
     const c = new Caption(MINI_TSV);
     c.find(new Int32Array(61440), ramWith({ 83: 1, 90: 0xce, 91: 0x81 }));
     expect(c.message).toBe('');
+  });
+});
+
+describe('forApp', () => {
+  test('PC key hints become pad button names', () => {
+    expect(forApp('스카우터를 켰네! X를 눌러 모드를 바꾸게.')).toBe('스카우터를 켰네! B 버튼을 눌러 모드를 바꾸게.');
+    expect(forApp('X를 누르면 지도로 돌아갑니다.')).toBe('B 버튼을 누르면 지도로 돌아갑니다.');
   });
 });

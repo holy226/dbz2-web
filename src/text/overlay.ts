@@ -1,5 +1,6 @@
 // NES 화면(4배 확대) 위에 고해상도 한글과 다듬은 대사를 덧그린다.
 import { Caption } from './caption';
+import { Rewriter } from './rewrite';
 import { Dialogue } from './dialogue';
 import { Hangul } from './hangul';
 import { FONT_FAMILY } from './pret';
@@ -37,6 +38,7 @@ export class TextOverlay {
   /** 다듬은 대사 파일. null이면 글꼴만 바꾸고 대사는 원래 문장 그대로. */
   setTsv(tsv: string | null): void {
     this.caption = tsv ? new Caption(tsv) : null;
+    this.hangul.rewriter = tsv ? new Rewriter(tsv) : null;
   }
 
   get hasTsv(): boolean {

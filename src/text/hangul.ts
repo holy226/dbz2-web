@@ -1,7 +1,8 @@
 // 격신프리저HD 개정판 Hangul.cs에서 옮김 (GPL v2).
 // NES 화면의 8×8 글자 칸을 알아보고, 고해상도 글꼴로 다시 그린다.
 import { CODES, PAIR, SINGLE } from './hangul-tables';
-import { css, fix, josa, line, width } from './pret';
+import { css, fixRom, josa, line, width } from './pret';
+import type { Rewriter } from './rewrite';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -52,6 +53,8 @@ export function match(rgb: Int32Array, p: number): Tile {
 }
 
 export class Hangul {
+  /** 웹 추가: 대사 파일로 만든 문장 교정기. */
+  rewriter: Rewriter | null = null;
   private readonly row: Tile[] = new Array(32).fill(NONE);
   private letters: Glyph[] = [];
 
@@ -131,6 +134,7 @@ export class Hangul {
     this.scan(rgb);
     const letters = this.letters;
     if (letters.length === 0) return;
+    const jobs: { text: string; x: number; y: number; right: number; mid: number; ink: number }[] = [];
     let n = 0;
     while (n < letters.length) {
       const g = letters[n];
@@ -167,15 +171,20 @@ export class Hangul {
           if (k > n && letters[k].x > letters[k - 1].x + letters[k - 1].cells) s += ' ';
           s += letters[k].letter;
         }
-        const text = josa(fix(s));
-        const size = y < 12 ? 33 : 38;
-        const room = Math.fround((right - x) * 32 - 2);
-        let left = x * 32;
-        if (text.length > 0 && text[0] >= '0' && text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
-        line(ctx, text, css(g.ink), left, top + tall * 0.5, size, room);
+        jobs.push({ text: s, x, y, right, mid: top + tall * 0.5, ink: g.ink });
       }
       n = i;
     }
+    // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
+    const texts = this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text)));
+    jobs.forEach((j, k) => {
+      const text = texts[k];
+      const size = j.y < 12 ? 33 : 38;
+      const room = Math.fround((j.right - j.x) * 32 - 2);
+      let left = j.x * 32;
+      if (text.length > 0 && text[0] >= '0' && text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
+      line(ctx, text, css(j.ink), left, j.mid, size, room);
+    });
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fix, unit, width , josa } from '../../src/text/pret';
+import { fix, unit, width , josa, fixRom } from '../../src/text/pret';
 import { Dialogue } from '../../src/text/dialogue';
 
 describe('Pret', () => {
@@ -60,5 +60,13 @@ describe('josa', () => {
     expect(josa('가지고있는')).toBe('가지고있는');
     expect(josa('오반가지고')).toBe('오반가지고');
     expect(josa('피콜로와 오반과')).toBe('피콜로와 오반과');
+  });
+});
+
+describe('fixRom', () => {
+  test('keeps ROM energy wave and kamehameha apart', () => {
+    expect(fixRom('에네르기파 10 / 가메하메파 20 / 확산에네르기파')).toBe('에너지파 10 / 에네르기파 20 / 확산에너지파');
+    expect(fixRom('4신권 에스퍼')).toBe('사신권 초능력');
+    expect(fix('에네르기파')).toBe('에네르기파');
   });
 });

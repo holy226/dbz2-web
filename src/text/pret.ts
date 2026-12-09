@@ -21,6 +21,15 @@ export function fix(s: string): string {
   return s;
 }
 
+// 웹 추가: ROM 원문에만 쓰는 교정. ROM의 에네르기파는 에너지파이므로 가메하메파(→에네르기파)보다 먼저 바꾼다.
+const ROM_FIXES: [string, string][] = [['에네르기파', '에너지파'], ['4신권', '사신권'], ['에스퍼', '초능력']];
+
+/** 화면에 찍힌 ROM 원문 교정(다듬은 대사에는 쓰지 않는다). */
+export function fixRom(s: string): string {
+  for (const [a, b] of ROM_FIXES) s = s.split(a).join(b);
+  return fix(s);
+}
+
 // 웹 추가: 원래 한글판 ROM은 이름 뒤 조사를 고정으로 찍는다("오반가", "야무치은").
 // 다시 그릴 때 아는 이름 뒤의 조사만 받침에 맞게 고친다. 긴 이름을 먼저 본다(손오공 > 오공).
 const NAMES = [
