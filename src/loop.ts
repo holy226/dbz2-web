@@ -2,6 +2,7 @@
 import type { Core } from './core';
 import type { Hotkey, Input } from './input';
 import type { Audio } from './audio';
+import type { TextOverlay } from './text/overlay';
 
 export const MAX_CATCHUP = 4;
 const AUTOSAVE_MS = 45_000;
@@ -28,23 +29,40 @@ export interface LoopHooks {
   onAutosave(): void;
 }
 
+export const SCALE = 4;
+
+function makeCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
 export class Loop {
   speed: 1 | 2 = 1;
+  /** 글자 덧그리기. null이면 NES 화면만. */
+  overlay: TextOverlay | null = null;
   private raf = 0;
   private last = 0;
   private acc = 0;
   private sinceSave = 0;
   private ctx: CanvasRenderingContext2D;
+  private off: HTMLCanvasElement;
+  private offCtx: CanvasRenderingContext2D;
   private img: ImageData;
+  private now = 0;
   private frameMs: number;
   private feed = true; // 2×에서는 두 번째 run의 소리를 버린다
 
   constructor(private core: Core, private input: Input, audio: Audio,
-              canvas: HTMLCanvasElement, private hooks: LoopHooks) {
-    canvas.width = 256;
-    canvas.height = 240;
+              canvas: HTMLCanvasElement, private hooks: LoopHooks,
+              newCanvas: (w: number, h: number) => HTMLCanvasElement = makeCanvas) {
+    canvas.width = 256 * SCALE;
+    canvas.height = 240 * SCALE;
     this.ctx = canvas.getContext('2d')!;
-    this.img = this.ctx.createImageData(256, 240);
+    this.off = newCanvas(256, 240);
+    this.offCtx = this.off.getContext('2d')!;
+    this.img = this.offCtx.createImageData(256, 240);
     this.frameMs = 1000 / core.fps;
     core.onSound = (s) => { if (this.feed) audio.push(s, core.sampleRate); };
   }
@@ -70,10 +88,14 @@ export class Loop {
   /** 멈춘 상태에서 현재 화면만 다시 그린다. */
   draw(): void {
     toRGBA(this.core.rgb, this.img.data);
-    this.ctx.putImageData(this.img, 0, 0);
+    this.offCtx.putImageData(this.img, 0, 0);
+    this.ctx.imageSmoothingEnabled = false;
+    this.ctx.drawImage(this.off, 0, 0, 256 * SCALE, 240 * SCALE);
+    this.overlay?.render(this.ctx, this.core.rgb, this.core.ram, this.now / 1000);
   }
 
   private frame(now: number): void {
+    this.now = now;
     const dt = Math.max(0, now - this.last);
     this.last = now;
     this.acc += dt;
@@ -87,6 +109,7 @@ export class Loop {
       for (let k = 0; k < this.speed; k++) {
         this.feed = k === 0;
         this.core.run(r.buttons);
+        this.overlay?.step(this.core.ram);
       }
       this.feed = true;
     }

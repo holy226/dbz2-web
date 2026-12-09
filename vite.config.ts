@@ -13,7 +13,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
-        globPatterns: ['**/*.{js,css,html,wasm,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,wasm,png,webmanifest,ttf}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // 같은 사이트의 /spike/(HD 시험판)는 이 앱의 index.html로 바꿔치지 않는다
         navigateFallbackDenylist: [/\/spike\//],
