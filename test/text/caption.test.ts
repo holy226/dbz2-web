@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'vitest';
+import { Caption, attach, wrap } from '../../src/text/caption';
+
+const MINI_TSV = [
+  '﻿N0\t01\t\t01',
+  'N1\t083a\t손오공\t083a',
+  '181CE\t4459\tZ전사들은|놓아주었다.\t4459',
+].join('\r\n') + '\r\n';
+
+function ramWith(v: Record<number, number>): Uint8Array {
+  const r = new Uint8Array(2048);
+  for (const [k, x] of Object.entries(v)) r[Number(k)] = x;
+  return r;
+}
+
+describe('Caption', () => {
+  test('attach picks particle by final consonant', () => {
+    expect(attach('오공', '이')).toBe('오공이');
+    expect(attach('피콜로', '이')).toBe('피콜로가');
+    expect(attach('오반', '로')).toBe('오반으로');
+    expect(attach('베지터', '으로')).toBe('베지터로');
+    expect(attach('3', '을')).toBe('3을');
+    expect(attach('2', '를')).toBe('2를');
+    expect(attach('오공', '')).toBe('오공');
+  });
+
+  test('format fills names, numbers and particles', () => {
+    const c = new Caption(MINI_TSV);
+    expect(c.format('{A}이 {B}를 구하려고', ['오반', '피콜로', ''], ['', '', ''])).toBe('오반이 피콜로를 구하려고');
+    expect(c.format('{C}{N1}을', ['', '', '크리링'], ['2', '', ''])).toBe('크리링 2번을');
+    expect(c.format('{N2}명', ['', '', ''], ['', '7', ''])).toBe('7명');
+  });
+
+  test('constructor strips BOM and splits N rows from address rows', () => {
+    const c = new Caption(MINI_TSV);
+    c.observe(ramWith({ 83: 1, 90: 0xce, 91: 0x81, 85: 0 }));
+    expect(c.key).toBe(0x181ce);
+    expect(c.techniqueName(1)).toBe('손오공');
+  });
+
+  test('wrap breaks on width and keeps | as hard break', () => {
+    expect(wrap('가나 다라|마', 40, 40 * 0.87 * 2 + 1)).toEqual(['가나', '다라', '마']);
+    expect(wrap('가 나', 40, 1000)).toEqual(['가 나']);
+  });
+
+  test('find leaves message empty when no dialogue box', () => {
+    const c = new Caption(MINI_TSV);
+    c.find(new Int32Array(61440), ramWith({ 83: 1, 90: 0xce, 91: 0x81 }));
+    expect(c.message).toBe('');
+  });
+});
