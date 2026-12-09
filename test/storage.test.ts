@@ -74,15 +74,15 @@ describe('Store', () => {
 
   it('설정 기본값과 저장', async () => {
     const s = await fresh();
-    expect(await s.getSettings()).toEqual({ speed: 1, sound: true, text: 'hd' });
-    await s.putSettings({ speed: 2, sound: false, text: 'hd' });
-    expect(await s.getSettings()).toEqual({ speed: 2, sound: false, text: 'hd' });
+    expect(await s.getSettings()).toEqual({ speed: 1, sound: true, text: 'hd', vpad: 'auto' });
+    await s.putSettings({ speed: 2, sound: false, text: 'hd', vpad: 'auto' });
+    expect(await s.getSettings()).toEqual({ speed: 2, sound: false, text: 'hd', vpad: 'auto' });
   });
 
   it('settings keep text mode', async () => {
     const name = `t${n++}`;
     const s = await Store.open(name);
-    await s.putSettings({ speed: 1, sound: true, text: 'original' });
+    await s.putSettings({ speed: 1, sound: true, text: 'original', vpad: 'auto' });
     expect((await Store.open(name).then((x) => x.getSettings())).text).toBe('original');
   });
 

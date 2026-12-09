@@ -23,6 +23,35 @@
       main { justify-content: center; }
       #screen { width: auto; height: 100%; }
     }
+    /* 가상 패드: 세로는 화면 아래, 가로는 양옆에 반투명 */
+    #vpad { position: relative; flex: 1; width: 100%; max-width: 520px; touch-action: none; }
+    #vpad[hidden] { display: none; }
+    #vpad .vb, #vpad .dpad { position: absolute; display: flex; align-items: center; justify-content: center;
+      color: #ddd; font-weight: 700; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    #vpad .dpad { left: 5%; top: 26%; width: 40vw; max-width: 200px; aspect-ratio: 1; border-radius: 50%;
+      background: radial-gradient(circle, #2a2a33 0 30%, #1b1b22 31%); border: 2px solid #333; }
+    #vpad .dpad i { position: absolute; font-style: normal; font-size: 22px; color: #999; }
+    #vpad .dpad .u { top: 8%; } #vpad .dpad .d { bottom: 8%; } #vpad .dpad .l { left: 10%; } #vpad .dpad .r { right: 10%; }
+    #vpad .face { width: 19vw; max-width: 92px; aspect-ratio: 1; border-radius: 50%; font-size: 26px;
+      background: #8e2430; border: 2px solid #b8424f; }
+    #vpad .face.a { right: 5%; top: 30%; }
+    #vpad .face.b { right: calc(5% + min(19vw, 92px) + 4%); top: calc(30% + min(10vw, 48px)); }
+    #vpad .ab { right: calc(5% + min(19vw, 92px) - 3%); top: calc(30% + min(9vw, 44px)); width: 8%; aspect-ratio: 1; }
+    #vpad .sh { top: 3%; height: 44px; padding: 0 14px; border-radius: 10px; background: #26262e; border: 1px solid #3a3a44; font-size: 14px; }
+    #vpad .sh.l { left: 4%; } #vpad .sh.sp { left: 50%; transform: translateX(-50%); } #vpad .sh.r { right: 4%; }
+    #vpad .pill { bottom: 5%; height: 34px; padding: 0 14px; border-radius: 17px; background: #26262e; border: 1px solid #3a3a44; font-size: 12px; }
+    #vpad .pill.sel { left: 18%; } #vpad .pill.st { left: 50%; transform: translateX(-50%); } #vpad .pill.menu { right: 18%; }
+    @media (orientation: landscape) {
+      #vpad { position: fixed; inset: 0; max-width: none; pointer-events: none; z-index: 5; }
+      #vpad > * { pointer-events: auto; opacity: .55; }
+      #vpad .dpad { left: 2vw; top: auto; bottom: 14vh; width: 42vh; max-width: none; }
+      #vpad .face { width: 18vh; max-width: none; }
+      #vpad .face.a { right: 2vw; top: auto; bottom: 30vh; }
+      #vpad .face.b { right: calc(2vw + 20vh); top: auto; bottom: 18vh; }
+      #vpad .ab { right: calc(2vw + 16vh); top: auto; bottom: 28vh; width: 8vh; }
+      #vpad .sh { top: 3vh; } #vpad .sh.sp { left: auto; right: calc(4% + 110px); transform: none; }
+      #vpad .pill { bottom: 3vh; }
+    }
     #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
       background: rgba(20,20,20,.9); border: 1px solid #444; border-radius: 10px; padding: 10px 18px;
       font-size: 16px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; white-space: nowrap; }
@@ -41,7 +70,7 @@
   </style>
 </head>
 <body>
-  <main><canvas id="screen" width="1024" height="960"></canvas></main>
+  <main><canvas id="screen" width="1024" height="960"></canvas><div id="vpad" hidden></div></main>
   <div id="overlay" hidden></div>
   <div id="toast"></div>
   <script type="module" src="./src/main.ts"></script>

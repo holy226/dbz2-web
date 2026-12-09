@@ -8,6 +8,9 @@ import { extractRom, KOREAN_ROM_SHA1, requestPersist, Store, STATE_VERSION, type
 import { choose, pickFile, pickRom, tapToStart, toast } from './ui';
 import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
+import { shouldShow, VirtualPad } from './vpad';
+
+const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
 
 const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
   || matchMedia('(display-mode: standalone)').matches;
@@ -136,6 +139,12 @@ async function main() {
       toast('대사 파일 저장 실패: ' + (e as Error).message, 4000);
     }
   };
+  const cycleVpad = async () => {
+    settings.vpad = settings.vpad === 'auto' ? 'on' : settings.vpad === 'on' ? 'off' : 'auto';
+    refreshVpad();
+    await store.putSettings(settings).catch(() => {});
+    toast(`가상 패드: ${VPAD_LABEL[settings.vpad]}`);
+  };
   const toggleSound = async () => {
     settings.sound = !settings.sound;
     audio.setMuted(!settings.sound);
@@ -161,6 +170,7 @@ async function main() {
         `배속: ${settings.speed}×`, `소리: ${settings.sound ? '켬' : '끔'}`,
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
+        `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         'ROM 다시 넣기', '패드 확인 페이지',
       ], { cancel: true });
       if (c === 1) await quickSave();
@@ -169,11 +179,12 @@ async function main() {
       else if (c === 4) { await toggleSound(); continue; }
       else if (c === 5) { await toggleText(); continue; }
       else if (c === 6) { await addTsv(); continue; }
-      else if (c === 7) {
+      else if (c === 7) { await cycleVpad(); continue; }
+      else if (c === 8) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 8) {
+      } else if (c === 9) {
         await saveTo('auto');
         location.href = './pad.html';
         return;
@@ -183,6 +194,11 @@ async function main() {
   };
 
   const screen = document.getElementById('screen') as HTMLCanvasElement;
+  const vpad = new VirtualPad(document.getElementById('vpad')!, input);
+  const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
+  let padConnected = (navigator.getGamepads?.() ?? []).some((p) => p?.connected);
+  const refreshVpad = () => { vpad.visible = shouldShow(settings.vpad, touch, padConnected); };
+  refreshVpad();
   const loop = new Loop(core, input, audio, screen, {
     onHotkey(h: Hotkey) {
       if (h === 'save') void quickSave();
@@ -190,7 +206,11 @@ async function main() {
       else if (h === 'speed') void toggleSpeed();
       else if (h === 'menu') void menu();
     },
-    onPadChange(c) { toast(c === 'connected' ? '패드가 연결됐습니다' : '패드 연결이 끊겼습니다', 3000); },
+    onPadChange(c) {
+      toast(c === 'connected' ? '패드가 연결됐습니다' : '패드 연결이 끊겼습니다', 3000);
+      padConnected = c === 'connected';
+      refreshVpad();
+    },
     onAutosave() { void saveTo('auto'); },
     ...(new URLSearchParams(location.search).has('debug') ? {
       onTiming(emu: number, text: number) {
