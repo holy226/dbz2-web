@@ -102,6 +102,10 @@ export class Caption {
     this.message = '';
     this.oldKey = -1;
     this.lastCount = 0;
+    // 웹 추가: 상태를 불러온 뒤 이전 화면과 비교해 옛 문장을 되살리지 않도록 한다.
+    this.area = { x: 0, y: 0, w: 0, h: 0 };
+    this.previous.fill(0);
+    this.fadeRect = null;
   }
 
   private static id(a: Uint8Array): number {
@@ -179,7 +183,7 @@ export class Caption {
     for (const n of value.pattern) {
       if (n >= 224 && n <= 226) list.push(...who[n - 224].bytes.filter((x) => known[x]));
       else if (n >= 227 && n <= 229) list.push(n);
-      else if (n >= 241 && n <= 249) list.push(...this.names[NAME_SLOTS[n - 241]]!.bytes.filter((x) => known[x]));
+      else if (n >= 241 && n <= 249) list.push(...(this.names[NAME_SLOTS[n - 241]]?.bytes ?? []).filter((x) => known[x]));
       else if (n === 250) list.push(125, 125);
       else if (known[n]) list.push(n);
     }

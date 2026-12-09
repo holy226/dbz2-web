@@ -6,7 +6,7 @@ import { Loop } from './loop';
 import { CORE_BUILD } from './build-info';
 import { extractRom, KOREAN_ROM_SHA1, requestPersist, Store, STATE_VERSION, type Settings, type Slot } from './storage';
 import { choose, pickFile, pickRom, tapToStart, toast } from './ui';
-import { loadFont, TextOverlay } from './text/overlay';
+import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
 
 const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -97,7 +97,7 @@ async function main() {
   const quickLoad = async () => {
     try {
       const r = await store.getState('quick', CORE_BUILD, rom.sha1);
-      if (r.ok) { core.load(r.state.data); loop.draw(); toast('불러왔습니다'); }
+      if (r.ok) { core.load(r.state.data); textOverlay.reset(); loop.draw(); toast('불러왔습니다'); }
       else toast(reasonText(r.reason));
     } catch (e) {
       toast('불러오기 실패: ' + (e as Error).message, 4000);
@@ -113,6 +113,7 @@ async function main() {
     if (!fontOk) { toast('글꼴을 불러오지 못했습니다', 3000); return; }
     settings.text = settings.text === 'hd' ? 'original' : 'hd';
     textOverlay.mode = settings.text;
+    applyTextMode(screen, settings.text);
     await store.putSettings(settings).catch(() => {});
     loop.draw();
     toast(settings.text === 'hd' ? '글자: 고화질' : '글자: 원본');
@@ -181,7 +182,8 @@ async function main() {
     }
   };
 
-  const loop = new Loop(core, input, audio, document.getElementById('screen') as HTMLCanvasElement, {
+  const screen = document.getElementById('screen') as HTMLCanvasElement;
+  const loop = new Loop(core, input, audio, screen, {
     onHotkey(h: Hotkey) {
       if (h === 'save') void quickSave();
       else if (h === 'load') void quickLoad();
@@ -203,11 +205,15 @@ async function main() {
   const layerCanvas = document.createElement('canvas');
   layerCanvas.width = 1024;
   layerCanvas.height = 960;
-  const textOverlay = new TextOverlay(layerCanvas.getContext('2d')!);
+  const textOverlay = new TextOverlay(layerCanvas.getContext('2d')!, () => {
+    toast('글자 덧그리기 오류 — 원본 글자로 표시합니다', 4000);
+    applyTextMode(screen, 'original');
+  });
   fontOk = await loadFont('./fonts/Pretendard-Bold.ttf');
   if (!fontOk) toast('글꼴을 불러오지 못했습니다', 3000);
   textOverlay.setTsv(await store.getTsv().catch(() => null));
   textOverlay.mode = fontOk ? settings.text : 'original';
+  applyTextMode(screen, textOverlay.mode);
   loop.overlay = textOverlay;
 
   let savedOnHide = false;

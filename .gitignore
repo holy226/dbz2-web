@@ -8,3 +8,7 @@ core/.src/
 .superpowers/
 tools/textparity/desktop/bin/
 tools/textparity/desktop/obj/
+
+# 비공개 자료(대사 파일, 시험 결과)
+*.tsv
+*.jsonl

@@ -18,6 +18,7 @@
     main { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     #screen { width: 100%; aspect-ratio: 256 / 240; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+    #screen.smooth { image-rendering: auto; } /* 고화질 글자: 최근접 축소로 획이 끊기지 않게 */
     @media (orientation: landscape) {
       main { justify-content: center; }
       #screen { width: auto; height: 100%; }
