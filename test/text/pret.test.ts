@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fix, unit, width , josa, fixRom } from '../../src/text/pret';
+import { fix, unit, width , josa, fixRom, fixText } from '../../src/text/pret';
 import { Dialogue } from '../../src/text/dialogue';
 
 describe('Pret', () => {
@@ -68,5 +68,11 @@ describe('fixRom', () => {
     expect(fixRom('에네르기파 10 / 가메하메파 20 / 확산에네르기파')).toBe('에너지파 10 / 에네르기파 20 / 확산에너지파');
     expect(fixRom('4신권 에스퍼')).toBe('사신권 초능력');
     expect(fix('에네르기파')).toBe('에네르기파');
+  });
+});
+
+describe('fixText', () => {
+  test('unifies place name spelling and applies HD fixes', () => {
+    expect(fixText('카낫사인 「여긴 카낫사 행성이다」 프리더')).toBe('카나사인 「여긴 카나사 행성이다」 프리저');
   });
 });

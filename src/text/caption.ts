@@ -1,7 +1,7 @@
 // 격신프리저HD 개정판 Caption.cs에서 옮김 (GPL v2). Frame(대화창 테두리 꾸미기)은 옮기지 않음.
 // 화면의 대화창을 찾아 지금 대사가 text.tsv의 어느 줄인지 알아내고, 다듬은 문장으로 그린다.
 import { Hangul } from './hangul';
-import { attach, fix, line, width as textWidth } from './pret';
+import { attach, fixText, line, width as textWidth } from './pret';
 
 interface Row { text: string; bytes: number[]; pattern: number[] }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -92,7 +92,7 @@ export class Caption {
       if (lineText.charCodeAt(0) === 0xfeff) lineText = lineText.slice(1);
       if (lineText === '') continue;
       const t = lineText.split('\t');
-      const row: Row = { text: fix(t[2] ?? ''), bytes: hexBytes(t[1] ?? ''), pattern: hexBytes(t[3] ?? '') };
+      const row: Row = { text: fixText(t[2] ?? ''), bytes: hexBytes(t[1] ?? ''), pattern: hexBytes(t[3] ?? '') };
       if (t[0].startsWith('N')) this.names[parseInt(t[0].slice(1), 10)] = row;
       else this.book.set(parseInt(t[0], 16), row);
     }

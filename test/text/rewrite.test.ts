@@ -123,3 +123,17 @@ describe('Rewriter typing guard', () => {
     expect(one(new Rewriter(tsv), '전투')).toBe('전투');
   });
 });
+
+describe('Rewriter text fixes', () => {
+  test('polished rows get the same spelling fixes as dialogue', () => {
+    const tsv = [TSV, row('66666', '적과 만나버렸구나 카드', '카낫사 행성에 프리더가')].join('\n');
+    expect(one(new Rewriter(tsv), '적과 만나버렸구나 카드')).toBe('카나사 행성에 프리저가');
+  });
+});
+
+describe('Rewriter BOM', () => {
+  test('a file saved with a BOM still finds the first row', () => {
+    const r = new Rewriter('\uFEFF' + row('N4', '크리린', '크리링') + '\n' + TSV);
+    expect(one(r, '크리린 야무치')).toBe('크리링 야무치');
+  });
+});

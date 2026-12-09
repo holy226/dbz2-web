@@ -24,6 +24,16 @@ export function fix(s: string): string {
 // 웹 추가: ROM 원문에만 쓰는 교정. ROM의 에네르기파는 에너지파이므로 가메하메파(→에네르기파)보다 먼저 바꾼다.
 const ROM_FIXES: [string, string][] = [['에네르기파', '에너지파'], ['4신권', '사신권'], ['에스퍼', '초능력']];
 
+// 웹 추가: 다듬은 대사의 표기 통일(이름표·교정표는 카나사, 일부 대사만 카낫사).
+const TEXT_FIXES: [string, string][] = [['카낫사', '카나사']];
+
+/** 다듬은 대사(대사 파일 3번째 칸) 교정: HD판 교정표 + 표기 통일. */
+export function fixText(s: string): string {
+  s = fix(s);
+  for (const [a, b] of TEXT_FIXES) s = s.split(a).join(b);
+  return s;
+}
+
 /** 화면에 찍힌 ROM 원문 교정(다듬은 대사에는 쓰지 않는다). */
 export function fixRom(s: string): string {
   for (const [a, b] of ROM_FIXES) s = s.split(a).join(b);

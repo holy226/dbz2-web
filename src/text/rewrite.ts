@@ -1,7 +1,7 @@
 // 웹 추가: 대사 창으로 잡히지 않은 화면 글자(카드 이벤트, 전투 메시지, 기술 이름)를
 // 넣어 둔 대사 파일의 "ROM 원문 → 다듬은 문장" 대응으로 고쳐 쓴다.
 // 대사 파일은 비공개라 대응표는 실행 중에만 만든다.
-import { attach, fixRom, josa } from './pret';
+import { attach, fixRom, fixText, josa } from './pret';
 import { formatTemplate, NAME_SLOTS } from './caption';
 import { decodeRaw, hexBytes } from './romtext';
 
@@ -50,7 +50,8 @@ export class Rewriter {
   private menu = new Set<string>();
 
   constructor(tsv: string) {
-    const rows = tsv.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.split('\t')).filter((r) => r.length >= 3);
+    const rows = tsv.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.split('\t')).filter((r) => r.length >= 3)
+      .map(([k, b, t, ...rest]) => [k, b, fixText(t), ...rest]);
     const names = new Map<number, string>();
     for (const [key, bytes, text] of rows) {
       if (!key.startsWith('N')) continue;
