@@ -121,7 +121,9 @@ export class Rewriter {
       if (list.length === 0) return this.fallback(run.text).trim();
       let pick = list[0];
       if (list.length > 1 && new Set(list.map((e) => e.out)).size > 1) {
-        let best = -1;
+        // 여러 대사에 나오는 줄: 위아래 줄로 어느 대사인지 확인될 때만 바꾼다(아니면 잔상이 된다).
+        let best = 0;
+        let found = false;
         for (const e of list) {
           let score = 0;
           for (let j = 0; j < runs.length; j++) {
@@ -130,8 +132,9 @@ export class Rewriter {
             if (dy === 0 || Math.abs(dy) > 6) continue;
             if (cands[j].some((o) => o.rule === e.rule && o.idx - e.idx === Math.sign(dy) * Math.abs(o.idx - e.idx) && o.idx !== e.idx)) score++;
           }
-          if (score > best) { best = score; pick = e; }
+          if (score > best) { best = score; pick = e; found = true; }
         }
+        if (!found) return this.fallback(run.text).trim();
       }
       return pick.out;
     });
@@ -182,7 +185,8 @@ export class Rewriter {
       }
       if (out.length > 8) break;
     }
-    return out;
+    // 앞부분이 여러 대사와 같으면 어느 대사인지 모르므로 고치지 않는다.
+    return new Set(out.map((e) => e.rule)).size === 1 ? out : [];
   }
 
   private name(raw: string): string {

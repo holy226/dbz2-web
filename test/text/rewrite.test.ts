@@ -137,3 +137,19 @@ describe('Rewriter BOM', () => {
     expect(one(r, '크리린 야무치')).toBe('크리링 야무치');
   });
 });
+
+describe('Rewriter ghost guard', () => {
+  const tsv = [TSV,
+    row('77777', '그때 모두 도망갔다', '그 순간 모두가 달아났다'),
+    row('88888', '그때 모두 카드를 입수했다', '그때 다들 카드를 얻었다'),
+  ].join('\n');
+  test('a line typed so far that starts several rows stays as it is', () => {
+    expect(one(new Rewriter(tsv), '그때 모두')).toBe('그때 모두');
+  });
+  test('a line shared by rows is left alone without neighbours to confirm', () => {
+    expect(one(new Rewriter(tsv), '하지만 그때')).toBe('하지만 그때');
+  });
+  test('a typed prefix of exactly one row still follows it', () => {
+    expect('그 순간 모두가 달아났다'.startsWith(one(new Rewriter(tsv), '그때 모두 도망'))).toBe(true);
+  });
+});
