@@ -21,6 +21,38 @@ export function fix(s: string): string {
   return s;
 }
 
+// 웹 추가: 원래 한글판 ROM은 이름 뒤 조사를 고정으로 찍는다("오반가", "야무치은").
+// 다시 그릴 때 아는 이름 뒤의 조사만 받침에 맞게 고친다. 긴 이름을 먼저 본다(손오공 > 오공).
+const NAMES = [
+  '손오공', '오공', '손오반', '오반', '피콜로', '크리링', '야무치', '천진반', '차오즈', '야찬', '덴데', '카린',
+  '무천도사', '부르마', '오룡', '푸알', '카나사', '신룡', '계왕', '염라대왕', '치치', '우마왕', '네일', '최고장로',
+  '베지터', '아플', '로베르', '나부', '그프레', '몬레', '네부르', '나플', '크랜베리', '로메', '큐이', '파야',
+  '곤마', '자봉', '유우스', '도도리아', '카보스', '기뉴', '지스', '버터', '리쿰', '굴드', '프리저', '포룽가',
+  '미스터 포포', '점쟁이',
+].sort((a, b) => b.length - a.length);
+const JOSA_RE = new RegExp(`(${NAMES.join('|')})(으로|로|[이가을를은는과와])(?![가-힣])`, 'g');
+
+function end(word: string): number {
+  const c = word.charCodeAt(word.length - 1) - 44032;
+  return c >= 0 && c < 11172 ? c % 28 : 0;
+}
+
+/** 받침에 맞춰 조사를 붙인다. */
+export function attach(word: string, tail: string): string {
+  if (tail === '') return word;
+  const last = word[word.length - 1] ?? '';
+  const n = last >= '0' && last <= '9' ? ('013678'.includes(last) ? 1 : 0) : end(word);
+  const pairs = '이가을를은는과와';
+  if (tail === '으로' || tail === '로') return word + (n === 0 || n === 8 ? '로' : '으로');
+  const i = pairs.indexOf(tail);
+  return word + (i < 0 ? tail : pairs[Math.floor(i / 2) * 2 + (n === 0 ? 1 : 0)]);
+}
+
+/** ROM 글자 줄에서 아는 이름 뒤 조사를 고친다. */
+export function josa(s: string): string {
+  return s.replace(JOSA_RE, (_m, name: string, tail: string) => attach(name, tail));
+}
+
 const f = Math.fround;
 
 /** 글자 하나의 폭(글자 크기 대비). C# float 값 그대로. */

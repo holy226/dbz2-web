@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fix, unit, width } from '../../src/text/pret';
+import { fix, unit, width , josa } from '../../src/text/pret';
 import { Dialogue } from '../../src/text/dialogue';
 
 describe('Pret', () => {
@@ -41,5 +41,24 @@ describe('Dialogue', () => {
     d.observe(ram(10));
     expect(d.observe(new Uint8Array(10))).toBe(false);
     expect(d.observe(ram(13))).toBe(false);
+  });
+});
+
+describe('josa', () => {
+  test('fixes particles after known names from the ROM', () => {
+    expect(josa('오반가 공격')).toBe('오반이 공격');
+    expect(josa('야무치은')).toBe('야무치는');
+    expect(josa('이어천진반가')).toBe('이어천진반이');
+    expect(josa('나부을 쓰러뜨렸다')).toBe('나부를 쓰러뜨렸다');
+    expect(josa('크리링를')).toBe('크리링을');
+    expect(josa('염라대왕를')).toBe('염라대왕을');
+    expect(josa('베지터으로')).toBe('베지터로');
+  });
+  test('leaves correct particles and ordinary words alone', () => {
+    expect(josa('오공이 왔다')).toBe('오공이 왔다');
+    expect(josa('하나이')).toBe('하나이');
+    expect(josa('가지고있는')).toBe('가지고있는');
+    expect(josa('오반가지고')).toBe('오반가지고');
+    expect(josa('피콜로와 오반과')).toBe('피콜로와 오반과');
   });
 });

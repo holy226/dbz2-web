@@ -67,4 +67,21 @@ describe('그리기', () => {
     c.fade(late, 10.06);
     expect(late.log.some((x) => x[0] === 'fillRect')).toBe(false);
   });
+
+  test('choices draw whole once the body is fully shown', () => {
+    const rgb = blankScreen();
+    for (let y = 160; y < 216; y++) for (let x = 40; x < 240; x++) rgb[y * 256 + x] = CREAM;
+    const c = new Caption('N0\t01\t\t01\n');
+    c.message = '들어가 볼까?| 예          아니요';
+    c.area = { x: 40, y: 160, w: 200, h: 56 };
+    c.choices = 1;
+    c.choicesX = [130];
+    c.choiceY = [187];
+    c.progress = 9 / 21; // 본문 7자 + 2자: 예전에는 '아'에서 잘렸다
+    const layer = fakeCtx();
+    c.paint(fakeCtx(), layer, rgb, 0, false);
+    const texts = layer.log.filter((x) => x[0] === 'fillText').map((x) => x[1]);
+    expect(texts).toContain('들어가 볼까?');
+    expect(texts).toContain('아니요');
+  });
 });

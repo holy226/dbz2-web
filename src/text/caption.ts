@@ -1,7 +1,7 @@
 // 격신프리저HD 개정판 Caption.cs에서 옮김 (GPL v2). Frame(대화창 테두리 꾸미기)은 옮기지 않음.
 // 화면의 대화창을 찾아 지금 대사가 text.tsv의 어느 줄인지 알아내고, 다듬은 문장으로 그린다.
 import { Hangul } from './hangul';
-import { fix, line, width as textWidth } from './pret';
+import { attach, fix, line, width as textWidth } from './pret';
 
 interface Row { text: string; bytes: number[]; pattern: number[] }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -21,23 +21,7 @@ function hexBytes(s: string): number[] {
   return out;
 }
 
-function end(name: string): number {
-  if (name.length === 0) return 0;
-  const c = name[name.length - 1];
-  if (c >= '0' && c <= '9') return '013678'.includes(c) ? 1 : 0;
-  if (c < '가' || c > '힣') return 0;
-  return (c.charCodeAt(0) - 44032) % 28;
-}
-
-/** 받침에 맞춰 조사를 붙인다. */
-export function attach(word: string, tail: string): string {
-  if (tail === '') return word;
-  const n = end(word);
-  const pairs = '이가을를은는과와';
-  if (tail === '으로' || tail === '로') return word + (n === 0 || n === 8 ? '로' : '으로');
-  const i = pairs.indexOf(tail);
-  return word + (i < 0 ? tail : pairs[Math.floor(i / 2) * 2 + (n === 0 ? 1 : 0)]);
-}
+export { attach };
 
 /** | 는 강제 줄바꿈, 공백 단위로 폭에 맞춰 줄을 나눈다. */
 export function wrap(text: string, size: number, width: number): string[] {
@@ -351,6 +335,8 @@ export class Caption {
       }
       midY += step;
     }
+    // 웹 수정: 본문이 다 나왔으면 선택지는 통째로 보인다(진행률이 1에 못 미쳐 "아니요"가 "아"로 잘리던 문제).
+    if (left > 0) left = Number.MAX_SAFE_INTEGER;
     for (let c = 0; c < choices; c++) {
       if (left <= 0) break;
       const cells = parts[parts.length - choices + c].trim().split(/\s{2,}/);

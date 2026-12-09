@@ -1,7 +1,7 @@
 // 격신프리저HD 개정판 Hangul.cs에서 옮김 (GPL v2).
 // NES 화면의 8×8 글자 칸을 알아보고, 고해상도 글꼴로 다시 그린다.
 import { CODES, PAIR, SINGLE } from './hangul-tables';
-import { css, fix, line, width } from './pret';
+import { css, fix, josa, line, width } from './pret';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -167,7 +167,7 @@ export class Hangul {
           if (k > n && letters[k].x > letters[k - 1].x + letters[k - 1].cells) s += ' ';
           s += letters[k].letter;
         }
-        const text = fix(s);
+        const text = josa(fix(s));
         const size = y < 12 ? 33 : 38;
         const room = Math.fround((right - x) * 32 - 2);
         let left = x * 32;
