@@ -1,0 +1,70 @@
+import 'fake-indexeddb/auto';
+import { describe, it, expect } from 'vitest';
+import { zipSync, strToU8 } from 'fflate';
+import { extractRom, sha1Hex, Store, STATE_VERSION, type StateRecord } from '../src/storage';
+import { CORE_BUILD } from '../src/build-info';
+
+let n = 0;
+const fresh = () => Store.open(`t${n++}`);
+const st = (build: string, data = new Uint8Array([1, 2, 3])): StateRecord =>
+  ({ version: STATE_VERSION, coreBuild: build, patch: '', created: 1, data });
+
+describe('ROM 넣기', () => {
+  it('.nes는 그대로, sha1은 소문자 16진수', async () => {
+    const r = await extractRom({ name: 'a.nes', bytes: strToU8('abc') });
+    expect(r.name).toBe('a.nes');
+    expect(r.sha1).toBe('a9993e364706816aba3e25717850c26c9cd0d89d');
+    expect(await sha1Hex(strToU8('abc'))).toBe(r.sha1);
+  });
+
+  it('zip 안 .nes가 둘이면 첫 번째', async () => {
+    const z = zipSync({ 'readme.txt': strToU8('x'), 'one.nes': strToU8('1'), 'two.nes': strToU8('2') });
+    const r = await extractRom({ name: 'g.zip', bytes: z });
+    expect(r.name).toBe('one.nes');
+    expect(r.bytes).toEqual(strToU8('1'));
+  });
+
+  it('.nes 없는 zip은 오류', async () => {
+    const z = zipSync({ 'readme.txt': strToU8('x') });
+    await expect(extractRom({ name: 'g.zip', bytes: z })).rejects.toThrow('zip 안에 .nes 파일이 없습니다');
+  });
+});
+
+describe('Store', () => {
+  it('빈 DB', async () => {
+    const s = await fresh();
+    expect(await s.getRom()).toBe(null);
+    expect(await s.getState('auto', CORE_BUILD)).toEqual({ ok: false, reason: 'none' });
+  });
+
+  it('ROM 왕복', async () => {
+    const s = await fresh();
+    await s.putRom({ name: 'a.nes', sha1: 'x', bytes: new Uint8Array([9]) });
+    expect((await s.getRom())?.bytes).toEqual(new Uint8Array([9]));
+  });
+
+  it('세이브 왕복', async () => {
+    const s = await fresh();
+    await s.putState('quick', st(CORE_BUILD, new Uint8Array([5, 6, 7])));
+    const r = await s.getState('quick', CORE_BUILD);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.state.data).toEqual(new Uint8Array([5, 6, 7]));
+  });
+
+  it('다른 코어 빌드의 세이브는 old-version', async () => {
+    const s = await fresh();
+    await s.putState('quick', st('old-build'));
+    expect(await s.getState('quick', CORE_BUILD)).toEqual({ ok: false, reason: 'old-version' });
+  });
+
+  it('설정 기본값과 저장', async () => {
+    const s = await fresh();
+    expect(await s.getSettings()).toEqual({ speed: 1, sound: true });
+    await s.putSettings({ speed: 2, sound: false });
+    expect(await s.getSettings()).toEqual({ speed: 2, sound: false });
+  });
+
+  it('CORE_BUILD에 코어 커밋이 들어 있다', () => {
+    expect(CORE_BUILD).toMatch(/^[0-9a-f]{40}-glue1$/);
+  });
+});

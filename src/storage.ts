@@ -1,0 +1,73 @@
+// IndexedDB: ROM, 세이브 스테이트, 설정.
+import { unzipSync } from 'fflate';
+
+export const KOREAN_ROM_SHA1 = '3dd3567bf4ffa3ec224df746bbc6f37dbc3c1ecb';
+export const STATE_VERSION = 1;
+
+export interface RomRecord { name: string; sha1: string; bytes: Uint8Array }
+export interface StateRecord { version: number; coreBuild: string; patch: string; created: number; data: Uint8Array }
+export type Slot = 'quick' | 'auto';
+export interface Settings { speed: 1 | 2; sound: boolean }
+
+const DEFAULT_SETTINGS: Settings = { speed: 1, sound: true };
+
+export async function sha1Hex(b: Uint8Array): Promise<string> {
+  const d = await crypto.subtle.digest('SHA-1', b as BufferSource);
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+export async function extractRom(file: { name: string; bytes: Uint8Array }): Promise<RomRecord> {
+  let { name, bytes } = file;
+  if (name.toLowerCase().endsWith('.zip')) {
+    const entries = unzipSync(bytes, { filter: (f) => f.name.toLowerCase().endsWith('.nes') });
+    const first = Object.keys(entries)[0];
+    if (!first) throw new Error('zip 안에 .nes 파일이 없습니다');
+    name = first.split('/').pop()!;
+    bytes = entries[first];
+  }
+  return { name, sha1: await sha1Hex(bytes), bytes };
+}
+
+const req = <T>(r: IDBRequest<T>) =>
+  new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+export class Store {
+  private constructor(private db: IDBDatabase) {}
+
+  static async open(name = 'dbz2'): Promise<Store> {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    return new Store(await req(r));
+  }
+
+  private async get<T>(key: string): Promise<T | undefined> {
+    return req(this.db.transaction('kv').objectStore('kv').get(key)) as Promise<T | undefined>;
+  }
+
+  private async put(key: string, v: unknown): Promise<void> {
+    const t = this.db.transaction('kv', 'readwrite');
+    t.objectStore('kv').put(v, key);
+    await new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onerror = () => no(t.error); });
+  }
+
+  async getRom(): Promise<RomRecord | null> { return (await this.get<RomRecord>('rom')) ?? null; }
+  putRom(r: RomRecord): Promise<void> { return this.put('rom', r); }
+
+  async getState(slot: Slot, coreBuild: string):
+    Promise<{ ok: true; state: StateRecord } | { ok: false; reason: 'none' | 'old-version' }> {
+    const s = await this.get<StateRecord>('state:' + slot);
+    if (!s) return { ok: false, reason: 'none' };
+    if (s.version !== STATE_VERSION || s.coreBuild !== coreBuild) return { ok: false, reason: 'old-version' };
+    return { ok: true, state: s };
+  }
+  putState(slot: Slot, s: StateRecord): Promise<void> { return this.put('state:' + slot, s); }
+
+  async getSettings(): Promise<Settings> {
+    return { ...DEFAULT_SETTINGS, ...(await this.get<Settings>('settings')) };
+  }
+  putSettings(s: Settings): Promise<void> { return this.put('settings', s); }
+}
+
+export async function requestPersist(): Promise<boolean> {
+  try { return (await navigator.storage?.persist?.()) ?? false; } catch { return false; }
+}
