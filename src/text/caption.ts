@@ -1,7 +1,7 @@
 // 격신프리저HD 개정판 Caption.cs에서 옮김 (GPL v2). Frame(대화창 테두리 꾸미기)은 옮기지 않음.
 // 화면의 대화창을 찾아 지금 대사가 text.tsv의 어느 줄인지 알아내고, 다듬은 문장으로 그린다.
 import { Hangul } from './hangul';
-import { attach, fixText, line, width as textWidth } from './pret';
+import { attach, fitWidth, fixText, line } from './pret';
 
 interface Row { text: string; bytes: number[]; pattern: number[] }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -23,21 +23,49 @@ function hexBytes(s: string): number[] {
 
 export { attach };
 
-/** | 는 강제 줄바꿈, 공백 단위로 폭에 맞춰 줄을 나눈다. */
+/**
+ * | 는 강제 줄바꿈. 문단마다 띄어쓰기 단위로 나누되(웹 개선), 줄 수는 가장 적게,
+ * 그 안에서 줄 길이를 고르게 하고 문장 끝(. ! ? … ,)에서 바꾸기를 좋아하며 꼬리 줄을 피한다.
+ */
 export function wrap(text: string, size: number, width: number): string[] {
   const lines: string[] = [];
   for (const part of text.split('|')) {
-    let cur = '';
-    for (const word of part.split(' ').filter((w) => w !== '')) {
-      if (cur !== '' && textWidth(cur + ' ' + word, size) > f(width)) {
-        lines.push(cur);
-        cur = '';
-      }
-      cur += cur === '' ? word : ' ' + word;
+    const words = part.split(' ').filter((w) => w !== '');
+    if (words.length === 0) continue;
+    if (fitWidth(words.join(' '), size) <= width) {
+      lines.push(words.join(' '));
+      continue;
     }
-    if (cur !== '') lines.push(cur);
+    lines.push(...layout(words, size, width));
   }
   return lines;
+}
+
+function layout(words: string[], size: number, width: number): string[] {
+  const n = words.length;
+  const lineW = (i: number, j: number) => fitWidth(words.slice(i, j).join(' '), size);
+  // best[j]: 낱말 0..j-1을 놓는 가장 좋은 방법(줄 수, 비용, 직전 끊는 곳)
+  const best: { lines: number; cost: number; from: number }[] = [{ lines: 0, cost: 0, from: -1 }];
+  for (let j = 1; j <= n; j++) {
+    best[j] = { lines: Infinity, cost: Infinity, from: j - 1 };
+    for (let i = j - 1; i >= 0; i--) {
+      const w = lineW(i, j);
+      if (w > width && j - i > 1) break;
+      const prev = best[i];
+      if (prev.lines === Infinity) continue;
+      const slack = Math.max(0, width - w) / width;
+      let cost = slack * slack;
+      if (j === n) cost *= 0.5; // 마지막 줄은 조금 짧아도 괜찮다
+      if (j === n && w < width * 0.3 && i > 0) cost += 1; // 꼬리 줄
+      if (j < n && /[.!?…,]$/.test(words[j - 1])) cost -= 0.4; // 문장 끝에서 끊기
+      const lines = prev.lines + 1;
+      const total = prev.cost + cost;
+      if (lines < best[j].lines || (lines === best[j].lines && total < best[j].cost)) best[j] = { lines, cost: total, from: i };
+    }
+  }
+  const out: string[] = [];
+  for (let j = n; j > 0; j = best[j].from) out.unshift(words.slice(best[j].from, j).join(' '));
+  return out;
 }
 
 const FORMAT_RE = /(\{[ABC]\}(?:\{N[123]\})?|\{N[123]\})(으로|로|[이가을를은는과와](?=$|[\s|.,!?…」]))?/g;
@@ -333,14 +361,14 @@ export class Caption {
       left -= item.length;
       const quote = item.indexOf(' “');
       if (quote > 0 && quote < 14) {
-        const nameW = Math.min(Math.trunc(textWidth(item.substring(0, quote), size)), Math.trunc(room / 2));
+        const nameW = Math.min(Math.trunc(fitWidth(item.substring(0, quote), size)), Math.trunc(room / 2));
         line(layer, part.substring(0, Math.min(part.length, quote)), NAME_INK, x * 4 + 38, midY, size, nameW);
         if (part.length > quote) line(layer, part.substring(quote), INK, x * 4 + 38 + nameW, midY, size, room - nameW);
       } else {
         line(layer, part, item.startsWith('피해량') ? DAMAGE_INK : INK, x * 4 + 38, midY, size, room);
       }
       if (left <= 0 && typing && this.progress < 1 && part.length > 0) {
-        const pw = Math.trunc(Math.min(room, textWidth(part, size)));
+        const pw = Math.trunc(Math.min(room, fitWidth(part, size)));
         this.fadeRect = { x: x * 4 + 38 + Math.max(0, pw - size), y: Math.trunc(midY) - size / 2 - 4, w: size, h: size + 8 };
       }
       midY += step;

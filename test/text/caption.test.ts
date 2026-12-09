@@ -56,3 +56,25 @@ describe('forApp', () => {
     expect(forApp('X를 누르면 지도로 돌아갑니다.')).toBe('B 버튼을 누르면 지도로 돌아갑니다.');
   });
 });
+
+describe('줄바꿈 개선', () => {
+  const W = 592; // 카드 이벤트 창(폭 167) 안쪽
+  test('a sentence that needs two lines is split evenly, not with a tail word', () => {
+    const lines = wrap('카드의 숫자를 더해서 중력 장치보다 높은 수를 만들게.', 40, W);
+    expect(lines.length).toBe(2);
+    const [a, b] = lines.map((l) => l.length);
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(6);
+  });
+  test('prefers to break after the end of a sentence', () => {
+    expect(wrap('자, 카드를 뒤집어 보게. 무슨 일이 생길까?', 40, W)).toEqual(['자, 카드를 뒤집어 보게.', '무슨 일이 생길까?']);
+  });
+  test('hard breaks still hold and short text stays on one line', () => {
+    expect(wrap('적이 나타났다!|어떻게 할까?', 40, W)).toEqual(['적이 나타났다!', '어떻게 할까?']);
+    expect(wrap('가 나', 40, 1000)).toEqual(['가 나']);
+  });
+  test('estimates Pretendard widths so lines are not squeezed', () => {
+    // 실측: 한글 0.92em. 17자는 592px(40px 글자)에 들어가지 않는다.
+    expect(wrap('가나다라마바사아자차카타파하가나다', 40, W).length).toBe(1); // 띄어쓰기 없는 낱말은 못 나눔
+    expect(wrap('가나다라 마바사아 자차카타 파하가나', 40, W).length).toBe(2); // 0.87로는 590px, 실제는 616px
+  });
+});

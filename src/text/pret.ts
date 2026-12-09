@@ -84,6 +84,26 @@ export function unit(c: string): number {
   return f(0.87);
 }
 
+/** 웹 추가: Pretendard Bold 실측 폭(글자 크기 대비)으로 어림한다. 줄바꿈·위치 계산용. */
+export function fitWidth(s: string, size: number): number {
+  let n = 0;
+  for (const c of s) {
+    let u: number;
+    if (c >= '가' && c <= '힣') u = 0.92;
+    else if (c === ' ') u = 0.227;
+    else if (c >= '0' && c <= '9') u = 0.59;
+    else if ("!,.:;·‘’'".includes(c)) u = 0.3;
+    else if (c === '?') u = 0.52;
+    else if (c === '…') u = 1;
+    else if ('“”「」'.includes(c)) u = 0.574;
+    else if (c >= 'A' && c <= 'Z') u = 0.68;
+    else if (c < '\u0080') u = 0.56;
+    else u = 0.92;
+    n += size * u;
+  }
+  return n;
+}
+
 /** C#과 같은 float 누적으로 폭을 어림한다. */
 export function width(s: string, size: number): number {
   let n = 0;
