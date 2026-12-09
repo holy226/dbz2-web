@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- HD판 C# 글자 코드(Hangul/Caption/Pret/Dialogue)를 고치지 않고 그대로 컴파일해 기준 결과를 낸다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS0162;CS0169;CS0414;CS0649;CS8981;CA1416</NoWarn>
+    <DecompiledDir Condition="'$(DecompiledDir)' == ''">$(MSBuildThisFileDirectory)../../../../decompiled/</DecompiledDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="$(DecompiledDir)Hangul.cs;$(DecompiledDir)Caption.cs;$(DecompiledDir)Pret.cs;$(DecompiledDir)Dialogue.cs;$(DecompiledDir)Asset.cs" />
+    <Compile Include="$(DecompiledDir)System.Drawing/**/*.cs;$(DecompiledDir)System.Drawing.Drawing2D/**/*.cs;$(DecompiledDir)System.Drawing.Imaging/**/*.cs;$(DecompiledDir)System.Drawing.Text/**/*.cs" />
+    <PackageReference Include="SkiaSharp" Version="3.119.1" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="3.119.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(HdAssets)' != ''">
+    <None Include="$(HdAssets)/text.tsv;$(HdAssets)/Pretendard-Regular.ttf;$(HdAssets)/Pretendard-Bold.ttf" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
