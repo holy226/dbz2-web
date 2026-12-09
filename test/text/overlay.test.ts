@@ -79,3 +79,32 @@ describe('검토 수정', () => {
     expect(c.message).toBe('');
   });
 });
+
+describe('페이지 넘김 잔상', () => {
+  function withStubCaption(o: TextOverlay) {
+    const stub = { message: '다듬은 대사', area: { x: 8, y: 112, w: 200, h: 48 }, find() {}, paint() {}, fade() {} };
+    (o as unknown as { caption: unknown }).caption = stub;
+    return stub;
+  }
+  const texts = (ctx: ReturnType<typeof fakeCtx>) => ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+
+  test('old page lines are not redrawn while the box is being cleared', () => {
+    const o = new TextOverlay(fakeCtx());
+    const cap = withStubCaption(o);
+    o.render(fakeCtx(), screenWithText(), new Uint8Array(2048), 0); // 다듬은 대사가 덮고 있는 동안 원문 줄을 기억
+    cap.message = '';
+    const ctx = fakeCtx();
+    o.render(ctx, screenWithText(), new Uint8Array(2048), 0.02);
+    expect(texts(ctx)).not.toContain('오룡');
+  });
+
+  test('new lines in the box are still drawn after the page turns', () => {
+    const o = new TextOverlay(fakeCtx());
+    const cap = withStubCaption(o);
+    o.render(fakeCtx(), blankScreen(), new Uint8Array(2048), 0);
+    cap.message = '';
+    const ctx = fakeCtx();
+    o.render(ctx, screenWithText(), new Uint8Array(2048), 0.02);
+    expect(texts(ctx)).toContain('오룡');
+  });
+});

@@ -2,7 +2,7 @@
 // NES 화면의 8×8 글자 칸을 알아보고, 고해상도 글꼴로 다시 그린다.
 import { CODES, PAIR, SINGLE } from './hangul-tables';
 import { css, fixRom, josa, line, width } from './pret';
-import type { Rewriter } from './rewrite';
+import type { Rewriter, Run } from './rewrite';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -55,6 +55,10 @@ export function match(rgb: Int32Array, p: number): Tile {
 export class Hangul {
   /** 웹 추가: 대사 파일로 만든 문장 교정기. */
   rewriter: Rewriter | null = null;
+  /** 웹 추가: 참이면 그 줄은 바탕만 칠하고 글자는 쓰지 않는다(페이지 넘김 잔상 막기). */
+  hide: ((run: Run) => boolean) | null = null;
+  /** 마지막으로 그린 줄들(칸 좌표). */
+  runs: Run[] = [];
   private readonly row: Tile[] = new Array(32).fill(NONE);
   private letters: Glyph[] = [];
 
@@ -133,6 +137,7 @@ export class Hangul {
   draw(ctx: CanvasRenderingContext2D, rgb: Int32Array): void {
     this.scan(rgb);
     const letters = this.letters;
+    this.runs = [];
     if (letters.length === 0) return;
     const jobs: { text: string; x: number; y: number; right: number; mid: number; ink: number }[] = [];
     let n = 0;
@@ -176,8 +181,10 @@ export class Hangul {
       n = i;
     }
     // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
+    this.runs = jobs;
     const texts = this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text)));
     jobs.forEach((j, k) => {
+      if (this.hide?.(j)) return;
       const text = texts[k];
       const size = j.y < 12 ? 33 : 38;
       const room = Math.fround((j.right - j.x) * 32 - 2);

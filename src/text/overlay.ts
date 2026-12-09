@@ -15,6 +15,9 @@ export class TextOverlay {
   private typing = false;
 
   private failed = false;
+  private oldLines = new Set<string>();
+  private oldArea = { x: 0, y: 0, w: 0, h: 0 };
+  private lost = 0;
 
   /**
    * layer: 대화창 글자를 먼저 그릴 1024×960 보조 캔버스 문맥.
@@ -27,6 +30,7 @@ export class TextOverlay {
     this.dialogue.reset();
     this.caption?.reset();
     this.typing = false;
+    this.oldLines = new Set();
   }
 
   private fail(e: unknown): void {
@@ -61,10 +65,22 @@ export class TextOverlay {
     if (this.mode === 'original' || this.failed) return;
     ctx.save();
     try {
-      this.hangul.draw(ctx, rgb);
       const c = this.caption;
+      const old = this.oldLines;
+      const area = this.oldArea;
+      this.hangul.hide = c && old.size > 0 ? (j) => old.has(j.text) && inside(area, j) : null;
+      this.hangul.draw(ctx, rgb);
       if (!c) return;
       c.find(rgb, ram);
+      // 다듬은 대사가 덮고 있던 원문 줄을 기억해 둔다. 페이지가 넘어가며 패미컴이 그 줄들을
+      // 지우는 몇 프레임 동안 원문이 고해상도로 비치지 않게 한다.
+      if (c.message !== '') {
+        this.oldArea = { ...c.area };
+        this.oldLines = new Set(this.hangul.runs.filter((j) => inside(c.area, j)).map((j) => j.text));
+        this.lost = 0;
+      } else if (old.size > 0 && ++this.lost > 90) {
+        this.oldLines = new Set();
+      }
       c.paint(ctx, this.layer, rgb, now, this.typing);
       c.fade(ctx, now);
     } catch (e) {
@@ -73,6 +89,13 @@ export class TextOverlay {
       ctx.restore();
     }
   }
+}
+
+/** 칸 좌표의 줄이 대화창(픽셀 좌표) 안에 있는가. */
+function inside(a: { x: number; y: number; w: number; h: number }, j: { x: number; y: number }): boolean {
+  const px = j.x * 8;
+  const py = j.y * 8;
+  return px >= a.x - 4 && px < a.x + a.w && py >= a.y - 4 && py < a.y + a.h;
 }
 
 /**
