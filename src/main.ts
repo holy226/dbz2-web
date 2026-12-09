@@ -190,6 +190,13 @@ async function main() {
     },
     onPadChange(c) { toast(c === 'connected' ? '패드가 연결됐습니다' : '패드 연결이 끊겼습니다', 3000); },
     onAutosave() { void saveTo('auto'); },
+    ...(new URLSearchParams(location.search).has('debug') ? {
+      onTiming(emu: number, text: number) {
+        const d = document.getElementById('debug') ?? Object.assign(document.body.appendChild(document.createElement('div')),
+          { id: 'debug', style: 'position:fixed;left:4px;bottom:4px;z-index:9;color:#0f0;background:#000a;font:12px monospace;padding:2px 4px' });
+        d.textContent = `에뮬 ${emu.toFixed(1)}ms 글자 ${text.toFixed(1)}ms`;
+      },
+    } : {}),
   });
   loop.speed = settings.speed;
 

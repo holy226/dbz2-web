@@ -16,10 +16,11 @@ function rig() {
   const off = fakeCanvas();
   const calls = { step: 0, render: 0 };
   const overlay = { step: () => { calls.step++; }, render: () => { calls.render++; } } as unknown as TextOverlay;
+  const timings: number[][] = [];
   const loop = new Loop(core, input, audio, screen,
-    { onHotkey() {}, onPadChange() {}, onAutosave() {} }, () => off);
+    { onHotkey() {}, onPadChange() {}, onAutosave() {}, onTiming: (a, b) => { timings.push([a, b]); } }, () => off);
   loop.overlay = overlay;
-  return { loop, screen, off, calls, runs: () => runs };
+  return { loop, screen, off, calls, runs: () => runs, timings };
 }
 
 describe('실행 루프', () => {
@@ -58,6 +59,20 @@ describe('실행 루프', () => {
     expect(r.screen.ctx.log).toContainEqual(['set', 'imageSmoothingEnabled', false]);
     expect(r.screen.ctx.log).toContainEqual(['drawImage', r.off, 0, 0, 1024, 960]);
     expect(r.off.ctx.log.some((c) => c[0] === 'putImageData')).toBe(true);
+  });
+
+  it('debug timing reports run and overlay ms', () => {
+    const r = rig();
+    let t = 0;
+    r.loop.clock = () => (t += 1); // 시계를 읽을 때마다 1ms
+    const loop = r.loop as unknown as { frame(n: number): void; last: number };
+    for (let i = 1; i <= 60; i++) { loop.last = 0; loop.frame(1000 / 60 + 0.1); }
+    expect(r.timings.length).toBe(1);
+    const [emu, text] = r.timings[0];
+    expect(typeof emu).toBe('number');
+    expect(typeof text).toBe('number');
+    expect(emu).toBeGreaterThan(0);
+    expect(text).toBeGreaterThan(0);
   });
 });
 

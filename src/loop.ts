@@ -27,6 +27,8 @@ export interface LoopHooks {
   onHotkey(h: Hotkey): void;
   onPadChange(c: 'connected' | 'disconnected'): void;
   onAutosave(): void;
+  /** 있으면 60프레임마다 평균 시간(ms)을 알린다: 에뮬(run), 글자(덧그리기). */
+  onTiming?(emuMs: number, textMs: number): void;
 }
 
 export const SCALE = 4;
@@ -51,6 +53,11 @@ export class Loop {
   private offCtx: CanvasRenderingContext2D;
   private img: ImageData;
   private now = 0;
+  /** 시간 측정용 시계(ms). 시험에서 바꾼다. */
+  clock: () => number = () => performance.now();
+  private emuMs = 0;
+  private textMs = 0;
+  private timed = 0;
   private frameMs: number;
   private feed = true; // 2×에서는 두 번째 run의 소리를 버린다
 
@@ -91,7 +98,10 @@ export class Loop {
     this.offCtx.putImageData(this.img, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(this.off, 0, 0, 256 * SCALE, 240 * SCALE);
-    this.overlay?.render(this.ctx, this.core.rgb, this.core.ram, this.now / 1000);
+    if (!this.overlay) return;
+    const t0 = this.hooks.onTiming ? this.clock() : 0;
+    this.overlay.render(this.ctx, this.core.rgb, this.core.ram, this.now / 1000);
+    if (this.hooks.onTiming) this.textMs += this.clock() - t0;
   }
 
   private frame(now: number): void {
@@ -105,6 +115,7 @@ export class Loop {
 
     const r = this.input.poll(navigator.getGamepads?.() ?? []);
     if (r.changed) this.hooks.onPadChange(r.changed);
+    const t0 = this.hooks.onTiming ? this.clock() : 0;
     for (let s = 0; s < steps; s++) {
       for (let k = 0; k < this.speed; k++) {
         this.feed = k === 0;
@@ -113,7 +124,12 @@ export class Loop {
       }
       this.feed = true;
     }
+    if (this.hooks.onTiming) this.emuMs += this.clock() - t0;
     this.draw();
+    if (this.hooks.onTiming && ++this.timed >= 60) {
+      this.hooks.onTiming(this.emuMs / this.timed, this.textMs / this.timed);
+      this.emuMs = this.textMs = this.timed = 0;
+    }
     for (const h of r.hotkeys) this.hooks.onHotkey(h);
 
     this.sinceSave += steps * this.frameMs;
