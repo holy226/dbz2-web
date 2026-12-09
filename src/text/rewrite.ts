@@ -137,7 +137,19 @@ export class Rewriter {
     });
   }
 
+  private memo = new Map<string, Entry[]>();
+
+  /** 같은 화면 줄은 프레임마다 반복되므로 결과를 기억한다(아이폰 한 프레임 16.7ms 안에 들게). */
   private candidates(n: string): Entry[] {
+    let hit = this.memo.get(n);
+    if (hit) return hit;
+    hit = this.search(n);
+    if (this.memo.size > 2000) this.memo.clear();
+    this.memo.set(n, hit);
+    return hit;
+  }
+
+  private search(n: string): Entry[] {
     if (n.length < 2) return [];
     const hit = this.exact.get(n);
     if (hit) return hit;
