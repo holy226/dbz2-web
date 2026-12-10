@@ -1,5 +1,6 @@
 // 앱 조립: 저장소 → ROM → 코어 → 이어하기 → 실행 루프.
 import { createCore, type Core } from './core';
+import { patchTiles } from './rompatch';
 import { Input, type Hotkey } from './input';
 import { Audio } from './audio';
 import { Loop } from './loop';
@@ -56,7 +57,7 @@ async function main() {
   const rom = (await store.getRom()) ?? (await ensureRom(store, input));
   let core: Core;
   try {
-    core = await createCore(rom.bytes);
+    core = await createCore(patchTiles(rom.bytes));
   } catch (e) {
     await ensureRom(store, input, (e as Error).message);
     return location.reload();
