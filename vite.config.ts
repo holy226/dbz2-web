@@ -8,6 +8,7 @@ export default defineConfig({
   base: './',
   define: {
     __CORE_BUILD__: JSON.stringify(commit + '-glue1'),
+    __BUILD_TIME__: JSON.stringify(new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })),
   },
   plugins: [
     VitePWA({

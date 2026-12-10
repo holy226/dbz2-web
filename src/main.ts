@@ -37,6 +37,9 @@ async function ensureRom(store: Store, input: Input, message?: string) {
   }
 }
 
+declare const __BUILD_TIME__: string;
+let tilesPatched = false;
+
 async function main() {
   const store = await Store.open();
   void requestPersist();
@@ -57,7 +60,9 @@ async function main() {
   const rom = (await store.getRom()) ?? (await ensureRom(store, input));
   let core: Core;
   try {
-    core = await createCore(patchTiles(rom.bytes));
+    const patched = patchTiles(rom.bytes);
+    tilesPatched = patched.some((v, i) => v !== rom.bytes[i]);
+    core = await createCore(patched);
   } catch (e) {
     await ensureRom(store, input, (e as Error).message);
     return location.reload();
@@ -173,7 +178,7 @@ async function main() {
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         'ROM 다시 넣기', '패드 확인 페이지',
-      ], { cancel: true });
+      ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
       if (c === 1) await quickSave();
       else if (c === 2) await quickLoad();
       else if (c === 3) { await toggleSpeed(); continue; }
