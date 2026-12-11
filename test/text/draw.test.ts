@@ -3,7 +3,7 @@ import { line } from '../../src/text/pret';
 import { Hangul } from '../../src/text/hangul';
 import { Caption } from '../../src/text/caption';
 import { fakeCtx } from './fake-ctx';
-import { blankScreen, letter } from './glyph-helpers';
+import { blankScreen, letter, noise, word } from './glyph-helpers';
 
 const CREAM = 0xff000000 | 16242853;
 
@@ -83,5 +83,40 @@ describe('그리기', () => {
     const texts = layer.log.filter((x) => x[0] === 'fillText').map((x) => x[1]);
     expect(texts).toContain('들어가 볼까?');
     expect(texts).toContain('아니요');
+  });
+
+  describe('필살기 창', () => {
+    const draws = (rgb: Int32Array) => {
+      const ctx = fakeCtx();
+      new Hangul().draw(ctx, rgb);
+      const out: { text: unknown; x: unknown }[] = [];
+      ctx.log.forEach((c, i) => { if (c[0] === 'fillText') out.push({ text: c[1], x: ctx.log[i - 2][1] }); });
+      return out;
+    };
+
+    test('이름을 고쳐 숫자로 시작해도 오른쪽으로 밀지 않는다', () => {
+      const rgb = blankScreen();
+      word(rgb, 10, 6, '계왕권3배');
+      expect(draws(rgb)).toContainEqual({ text: '3배 계왕권', x: 320 });
+    });
+
+    test('이름에 붙은 소모량은 따로 오른쪽 끝에 맞춘다', () => {
+      const rgb = blankScreen();
+      const end = word(rgb, 10, 6, '포호160');
+      const out = draws(rgb);
+      expect(out.map((o) => o.text)).toEqual(['포호', '160']);
+      expect(out[0].x).toBe(320);
+      expect(out[1].x as number).toBeGreaterThan((end - 3) * 32);
+    });
+
+    test('괄호 같은 그림 사이에 낀 제목은 가운데에 둔다', () => {
+      const rgb = blankScreen();
+      noise(rgb, 10, 4);
+      const end = word(rgb, 11, 4, '필살기');
+      noise(rgb, end, 4);
+      const out = draws(rgb);
+      expect(out[0].text).toBe('필살기');
+      expect(out[0].x as number).toBeGreaterThan(11 * 32 + 20);
+    });
   });
 });

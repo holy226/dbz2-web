@@ -1,7 +1,7 @@
 // 격신프리저HD 개정판 Hangul.cs에서 옮김 (GPL v2).
 // NES 화면의 8×8 글자 칸을 알아보고, 고해상도 글꼴로 다시 그린다.
 import { CODES, PAIR, SINGLE } from './hangul-tables';
-import { css, fixRom, josa, line, width } from './pret';
+import { css, fitWidth, fixRom, josa, line, width } from './pret';
 import type { Rewriter, Run } from './rewrite';
 
 export interface Tile { id: number; ink: number; paper: number }
@@ -176,7 +176,16 @@ export class Hangul {
           if (k > n && letters[k].x > letters[k - 1].x + letters[k - 1].cells) s += ' ';
           s += letters[k].letter;
         }
-        jobs.push({ text: s, x, y, right, mid: top + tall * 0.5, ink: g.ink });
+        const mid = top + tall * 0.5;
+        // 웹 추가: 필살기 창은 이름과 소모량이 붙어 한 줄로 잡힐 수 있다("…파160"). 숫자는 따로 오른쪽 끝에 맞춘다.
+        const tail = y < 14 ? /^(.*[가-힣])(\d{2,})$/.exec(s) : null;
+        if (tail) {
+          const cut = right - tail[2].length;
+          jobs.push({ text: tail[1], x, y, right: cut, mid, ink: g.ink });
+          jobs.push({ text: tail[2], x: cut, y, right, mid, ink: g.ink });
+        } else {
+          jobs.push({ text: s, x, y, right, mid, ink: g.ink });
+        }
       }
       n = i;
     }
@@ -189,7 +198,11 @@ export class Hangul {
       const size = j.y < 12 ? 33 : 38;
       const room = Math.fround((j.right - j.x) * 32 - 2);
       let left = j.x * 32;
-      if (text.length > 0 && text[0] >= '0' && text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
+      // 숫자 칸은 오른쪽 맞춤. 웹: 원문 기준으로 본다(계왕권3배 → 3배 계왕권처럼 고쳐서 숫자로 시작해도 이름이다).
+      if (j.text.length > 0 && j.text[0] >= '0' && j.text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
+      // 웹 추가: 「필살기」처럼 글자가 아닌 그림 사이에 낀 위쪽 제목은 가운데에 둔다.
+      else if (j.y < 14 && j.x > 0 && j.right < 32 && match(rgb, 2048 * j.y + 8 * (j.x - 1)).id === 0
+        && match(rgb, 2048 * j.y + 8 * j.right).id === 0) left += Math.max(0, (room - fitWidth(text, size)) / 2);
       line(ctx, text, css(j.ink), left, j.mid, size, room);
     });
   }
