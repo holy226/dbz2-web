@@ -26,10 +26,7 @@ function tiles(rows: string[]): Uint8Array {
   return out;
 }
 
-/** 전투 화면 얼굴 위 「핀치!」(원판 ピンチ!) → 「위기!」 */
-export const PINCH: TilePatch = {
-  hash: 0x5ec8a352,
-  bytes: tiles([
+const WIGI = [
     '...###....#..#######.#...##.....',
     '..#...#...#........#.#...##.....',
     '...###....#........#.#...##.....',
@@ -38,11 +35,29 @@ export const PINCH: TilePatch = {
     '.....#....#....##....#..........',
     '.....#....#..##......#...##.....',
     '.....#....#..........#...##.....',
-  ]),
+];
+
+/** 전투 전 화면 얼굴 위 「핀치!」(원판 ピンチ!) → 「위기!」. 바탕 투명, 글자 색 1. */
+export const PINCH: TilePatch = { hash: 0x5ec8a352, bytes: tiles(WIGI) };
+
+/** 전투 중 상태창의 「핀치!」 사본. 바탕 색 3(상태창 보라), 글자 색 1. */
+export const PINCH_PANEL: TilePatch = {
+  hash: 0x70c88e8e,
+  bytes: (() => {
+    const ink = tiles(WIGI);
+    const out = new Uint8Array(64);
+    for (let t = 0; t < 4; t++) {
+      for (let y = 0; y < 8; y++) {
+        out[t * 16 + y] = 0xff;
+        out[t * 16 + 8 + y] = ~ink[t * 16 + y] & 0xff;
+      }
+    }
+    return out;
+  })(),
 };
 
 /** 바꾼 사본을 돌려준다. 해시가 맞는 자리가 없으면 그대로 사본. */
-export function patchTiles(rom: Uint8Array, patches: TilePatch[] = [PINCH]): Uint8Array {
+export function patchTiles(rom: Uint8Array, patches: TilePatch[] = [PINCH, PINCH_PANEL]): Uint8Array {
   const out = rom.slice();
   if (out.length < 16) return out;
   const chrStart = 16 + out[4] * 16384 + (out[6] & 4 ? 512 : 0);

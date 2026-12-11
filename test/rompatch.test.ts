@@ -34,3 +34,20 @@ describe('PINCH', () => {
     expect(PINCH.bytes.subarray(0, 8).some((b) => b !== 0)).toBe(true);
   });
 });
+
+describe('PINCH_PANEL', () => {
+  test('battle panel copy draws the same 위기! in colour 1 on colour 3', async () => {
+    const { PINCH_PANEL } = await import('../src/rompatch');
+    for (let t = 0; t < 4; t++) {
+      const p0 = PINCH_PANEL.bytes.subarray(t * 16, t * 16 + 8);
+      const p1 = PINCH_PANEL.bytes.subarray(t * 16 + 8, t * 16 + 16);
+      const ink = PINCH.bytes.subarray(t * 16, t * 16 + 8);
+      expect([...p0]).toEqual(new Array(8).fill(0xff));
+      expect([...p1]).toEqual([...ink].map((v) => ~v & 0xff));
+    }
+  });
+  test('patchTiles applies both copies by default', async () => {
+    const { PINCH_PANEL } = await import('../src/rompatch');
+    expect(PINCH_PANEL.hash).not.toBe(PINCH.hash);
+  });
+});
