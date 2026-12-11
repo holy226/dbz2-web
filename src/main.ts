@@ -10,6 +10,7 @@ import { choose, pickFile, pickRom, tapToStart, toast } from './ui';
 import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
 import { shouldShow, VirtualPad } from './vpad';
+import { SLOTS, slotLabel } from './slots';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
 
@@ -85,7 +86,7 @@ async function main() {
     }
   };
   const reasonText = (r: 'none' | 'old-version' | 'other-rom') =>
-    r === 'none' ? '빠른 저장이 없습니다' : r === 'other-rom' ? '다른 ROM의 저장이라 불러올 수 없습니다' : '이전 버전 저장이라 불러올 수 없습니다';
+    r === 'none' ? '저장이 없습니다' : r === 'other-rom' ? '다른 ROM의 저장이라 불러올 수 없습니다' : '이전 버전 저장이라 불러올 수 없습니다';
 
   const auto = await store.getState('auto', CORE_BUILD, rom.sha1);
   if (auto.ok) {
@@ -102,15 +103,57 @@ async function main() {
   await audio.resume();
 
   let inMenu = false;
-  const quickSave = async () => { if (await saveTo('quick')) toast('저장했습니다'); };
-  const quickLoad = async () => {
+  const quickSave = async () => { if (await saveTo('quick')) toast('1번에 저장했습니다'); };
+  /** 불러오기. 성공하면 true. */
+  const loadFrom = async (slot: Slot, done = '불러왔습니다'): Promise<boolean> => {
     try {
-      const r = await store.getState('quick', CORE_BUILD, rom.sha1);
-      if (r.ok) { core.load(r.state.data); textOverlay.reset(); loop.draw(); toast('불러왔습니다'); }
-      else toast(reasonText(r.reason));
+      const r = await store.getState(slot, CORE_BUILD, rom.sha1);
+      if (r.ok) { core.load(r.state.data); textOverlay.reset(); loop.draw(); toast(done); return true; }
+      toast(reasonText(r.reason));
     } catch (e) {
       toast('불러오기 실패: ' + (e as Error).message, 4000);
     }
+    return false;
+  };
+  const quickLoad = () => loadFrom('quick', '1번을 불러왔습니다');
+  /** 칸마다 저장 시각. 없거나 못 쓰는 칸은 null. */
+  const slotTimes = () => Promise.all(SLOTS.map(async (s) => {
+    const r = await store.getState(s, CORE_BUILD, rom.sha1).catch(() => null);
+    return r?.ok ? r.state.created : null;
+  }));
+  const saveMenu = async () => {
+    const times = await slotTimes();
+    const c = await choose(input, '저장하기', times.map((t, i) => slotLabel(i, t)),
+      { cancel: true, note: 'L 버튼 빠른 저장은 1번 칸에 저장합니다.' });
+    if (c < 0) return false;
+    if (times[c] !== null) {
+      const ok = await choose(input, `${c + 1}번 칸에 덮어쓸까요?`, ['덮어쓰기', '취소'], { cancel: true });
+      if (ok !== 0) return false;
+    }
+    if (await saveTo(SLOTS[c])) toast(`${c + 1}번에 저장했습니다`);
+    return true;
+  };
+  const loadMenu = async () => {
+    const times = await slotTimes();
+    const before = await store.getState('reset', CORE_BUILD, rom.sha1).catch(() => null);
+    const items = times.map((t, i) => slotLabel(i, t));
+    if (before?.ok) items.push('처음으로 가기 직전 상태');
+    const c = await choose(input, '불러오기', items, { cancel: true, note: 'R 버튼 빠른 불러오기는 1번 칸을 불러옵니다.' });
+    if (c < 0) return false;
+    if (c >= SLOTS.length) return loadFrom('reset');
+    if (times[c] === null) { toast(`${c + 1}번 칸은 비어 있습니다`); return false; }
+    return loadFrom(SLOTS[c], `${c + 1}번을 불러왔습니다`);
+  };
+  const resetGame = async () => {
+    const c = await choose(input, '처음으로 돌아갈까요?', ['처음으로', '취소'],
+      { cancel: true, note: '게임을 다시 켠 것처럼 타이틀부터 시작합니다. 지금 상태는 「불러오기」에 「처음으로 가기 직전 상태」로 남겨 둡니다.' });
+    if (c !== 0) return false;
+    if (!(await saveTo('reset'))) return false;
+    core.reset();
+    textOverlay.reset();
+    loop.draw();
+    toast('처음으로 돌아갔습니다');
+    return true;
   };
   const toggleSpeed = async () => {
     loop.speed = settings.speed = settings.speed === 1 ? 2 : 1;
@@ -172,25 +215,26 @@ async function main() {
   const menuItems = async () => {
     for (;;) {
       const c = await choose(input, '일시정지', [
-        '이어하기', '빠른 저장', '빠른 불러오기',
+        '이어하기', '저장하기', '불러오기', '처음으로 (리셋)',
         `배속: ${settings.speed}×`, `소리: ${settings.sound ? '켬' : '끔'}`,
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         'ROM 다시 넣기', '패드 확인 페이지',
       ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
-      if (c === 1) await quickSave();
-      else if (c === 2) await quickLoad();
-      else if (c === 3) { await toggleSpeed(); continue; }
-      else if (c === 4) { await toggleSound(); continue; }
-      else if (c === 5) { await toggleText(); continue; }
-      else if (c === 6) { await addTsv(); continue; }
-      else if (c === 7) { await cycleVpad(); continue; }
-      else if (c === 8) {
+      if (c === 1) { if (!(await saveMenu())) continue; }
+      else if (c === 2) { if (!(await loadMenu())) continue; }
+      else if (c === 3) { if (!(await resetGame())) continue; }
+      else if (c === 4) { await toggleSpeed(); continue; }
+      else if (c === 5) { await toggleSound(); continue; }
+      else if (c === 6) { await toggleText(); continue; }
+      else if (c === 7) { await addTsv(); continue; }
+      else if (c === 8) { await cycleVpad(); continue; }
+      else if (c === 9) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 9) {
+      } else if (c === 10) {
         await saveTo('auto');
         location.href = './pad.html';
         return;

@@ -6,7 +6,7 @@ export const STATE_VERSION = 1;
 
 export interface RomRecord { name: string; sha1: string; bytes: Uint8Array }
 export interface StateRecord { version: number; coreBuild: string; romSha1?: string; patch: string; created: number; data: Uint8Array }
-export type Slot = 'quick' | 'auto';
+export type Slot = 'quick' | 'slot2' | 'slot3' | 'auto' | 'reset';
 /** text: 글자 표시('hd' 고해상도 덧그리기, 'original' 패미컴 원본) */
 export interface Settings { speed: 1 | 2; sound: boolean; text: 'hd' | 'original'; vpad: 'auto' | 'on' | 'off' }
 

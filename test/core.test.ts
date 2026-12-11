@@ -70,4 +70,14 @@ suite('Core', () => {
     expect(core.fps).toBeGreaterThan(60);
     expect(core.sampleRate).toBeGreaterThan(0);
   });
+
+  it('reset은 켠 직후 상태로 되돌린다', async () => {
+    const other = await createCore(new Uint8Array(readFileSync(ROM)), MOD);
+    for (let i = 0; i < 120; i++) other.run(0);
+    for (let i = 0; i < 200; i++) core.run(i % 2 ? 8 : 0);
+    core.reset();
+    for (let i = 0; i < 120; i++) core.run(0);
+    expect(core.ram).toEqual(other.ram);
+    expect(core.rgb).toEqual(other.rgb);
+  });
 });

@@ -38,6 +38,15 @@ export class Core {
     this.ramPtr = m._dbz_ram();
     if (!this.ramPtr) throw new Error('메모리 연결 실패');
     this.readRam();
+    this.boot = this.save();
+  }
+
+  /** 켠 직후 상태. reset이 쓴다. */
+  private readonly boot: Uint8Array;
+
+  /** 전원을 다시 켠 것처럼 처음으로 되돌린다. */
+  reset(): void {
+    this.load(this.boot);
   }
 
   private get heap(): ArrayBuffer {
