@@ -49,7 +49,10 @@ export function choose(input: Input, title: string, items: string[], opts: { can
   o.append(box);
 
   let sel = 0;
-  const mark = () => buttons.forEach((b, i) => b.classList.toggle('sel', i === sel));
+  const mark = () => {
+    buttons.forEach((b, i) => b.classList.toggle('sel', i === sel));
+    buttons[sel]?.scrollIntoView?.({ block: 'nearest' });
+  };
   mark();
 
   return new Promise((resolve) => {

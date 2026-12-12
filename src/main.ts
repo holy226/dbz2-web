@@ -364,8 +364,9 @@ async function main() {
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
-        '기록 백업', 'ROM 다시 넣기', '패드 확인 페이지', ...(CLOUD_URL ? [cloudLabel()] : []),
+        '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지',
       ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
+      const k = CLOUD_URL ? 1 : 0; // 저장 서버 칸이 있으면 뒤 칸이 하나씩 밀린다
       if (c === 1) { if (!(await saveMenu())) continue; }
       else if (c === 2) { if (!(await loadMenu())) continue; }
       else if (c === 3) { if (!(await resetGame())) continue; }
@@ -375,15 +376,16 @@ async function main() {
       else if (c === 7) { await addTsv(); continue; }
       else if (c === 8) { await cycleVpad(); continue; }
       else if (c === 9) { if (!(await backupMenu())) continue; }
-      else if (c === 10) {
+      else if (CLOUD_URL && c === 10) { await cloudMenu(); continue; }
+      else if (c === 10 + k) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 11) {
+      } else if (c === 11 + k) {
         await saveTo('auto');
         location.href = './pad.html';
         return;
-      } else if (c === 12) { await cloudMenu(); continue; }
+      }
       break;
     }
   };

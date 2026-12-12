@@ -59,11 +59,13 @@
     #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.78); display: flex; align-items: center;
       justify-content: center; z-index: 10; }
     #overlay[hidden] { display: none; }
-    .box { width: min(88vw, 380px); background: #15151a; border: 1px solid #333; border-radius: 14px;
+    .box { width: min(88vw, 380px); box-sizing: border-box; max-height: calc(100dvh - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain; touch-action: pan-y; background: #15151a; border: 1px solid #333; border-radius: 14px;
       padding: 20px; display: flex; flex-direction: column; gap: 10px; }
     .box h2 { margin: 0 0 4px; font-size: 20px; }
     .box p { margin: 0; color: #bbb; font-size: 14px; line-height: 1.5; }
     .box p.warn { color: #f5c26b; }
+    .box > * { flex-shrink: 0; }
     .box button { font: inherit; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid #333;
       background: #222; color: #eee; text-align: left; }
     .box button.sel { background: #f39c12; border-color: #f39c12; color: #111; font-weight: 600; }
