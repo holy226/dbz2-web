@@ -1,7 +1,7 @@
 // 저장 기록을 서버(server/worker.ts)에 올린다. 서버는 올릴 때마다 이력을 남긴다.
 
 /** 배포한 서버 주소. 비어 있으면 서버 기능을 숨긴다. */
-export const CLOUD_URL = '';
+export const CLOUD_URL = 'https://dbz2-saves.own-site.workers.dev';
 
 export type PushResult = 'ok' | 'off' | 'fail';
 
