@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createCore, type Core } from '../src/core';
+import { sramIn } from '../src/sram';
 
 const ROM = fileURLToPath(new URL('../local/rom.nes', import.meta.url));
 const MOD = pathToFileURL(fileURLToPath(new URL('../public/core/nestopia.js', import.meta.url))).href;
@@ -97,5 +98,15 @@ suite('Core', () => {
     core.writeSram(b);
     core.reset();
     expect(core.readSram()[10]).toBe(0x77);
+  });
+
+  it('저장 상태 안의 게임 저장 기록을 꺼낼 수 있다', () => {
+    const b = new Uint8Array(256); b[5] = 0x42;
+    core.writeSram(b);
+    const st = core.save();
+    core.writeSram(new Uint8Array(256));
+    const got = sramIn(core, st);
+    expect(got?.[5]).toBe(0x42);
+    expect(core.readSram()[5]).toBe(0);
   });
 });

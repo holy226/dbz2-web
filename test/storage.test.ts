@@ -117,4 +117,12 @@ describe('카트리지 저장 칩', () => {
     await s.putSram('r1', new Uint8Array([9]));
     expect(await s.getSram('r2')).toBeNull();
   });
+
+  it('백업 칸은 원래 칸과 따로 보관한다', async () => {
+    const s = await fresh();
+    await s.putSram('r1', new Uint8Array([1]));
+    await s.putSram('r1', new Uint8Array([2]), 'backup');
+    expect(await s.getSram('r1')).toEqual(new Uint8Array([1]));
+    expect(await s.getSram('r1', 'backup')).toEqual(new Uint8Array([2]));
+  });
 });

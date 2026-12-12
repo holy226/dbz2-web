@@ -11,7 +11,7 @@ import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
 import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
-import { SramKeeper } from './sram';
+import { SramKeeper, sramIn } from './sram';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
 
@@ -156,11 +156,46 @@ async function main() {
     const before = await store.getState('reset', CORE_BUILD, rom.sha1).catch(() => null);
     const items = times.map((t, i) => slotLabel(i, t));
     if (before?.ok) items.push('처음으로 가기 직전 상태');
+    items.push('게임 안 저장 기록 찾기');
     const c = await choose(input, '불러오기', items, { cancel: true, note: 'R 버튼 빠른 불러오기는 1번 칸을 불러옵니다.' });
     if (c < 0) return false;
+    if (c === items.length - 1) return findGameSaves();
     if (c >= SLOTS.length) return loadFrom('reset');
     if (times[c] === null) { toast(`${c + 1}번 칸은 비어 있습니다`); return false; }
     return loadFrom(SLOTS[c], `${c + 1}번을 불러왔습니다`);
+  };
+  /** 앱의 모든 저장 칸 안에 든 게임 안 저장 기록을 찾아 되살린다. */
+  const findGameSaves = async (): Promise<boolean> => {
+    const when = (t: number) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const names: [Slot, string][] = [['auto', '자동 저장'], ['quick', '1번 칸'], ['slot2', '2번 칸'], ['slot3', '3번 칸'], ['reset', '처음으로 가기 직전']];
+    const found: { label: string; data: Uint8Array }[] = [];
+    for (const [slot, name] of names) {
+      const r = await store.getState(slot, CORE_BUILD, rom.sha1).catch(() => null);
+      if (!r?.ok) continue;
+      const data = sramIn(core, r.state.data);
+      if (data) found.push({ label: `${name} · ${when(r.state.created)}`, data });
+    }
+    const backup = await store.getSram(rom.sha1, 'backup').catch(() => null);
+    if (backup?.some((v) => v !== 0)) found.push({ label: '되살리기 전에 쓰던 기록', data: backup });
+    const current = core.readSram();
+    if (found.length === 0) {
+      await choose(input, '찾지 못했습니다', ['확인'], { note: '앱의 어느 저장 칸에도 게임 안 저장 기록이 들어 있지 않습니다.' });
+      return false;
+    }
+    const c = await choose(input, '어느 칸의 기록을 되살릴까요?', found.map((f) => f.label), {
+      cancel: true,
+      note: '그 칸을 저장할 때 들어 있던 게임 안 저장 기록(1번·2번)을 되살립니다. 지금 기록은 백업해 둡니다. 되살린 뒤 「처음으로 (리셋)」을 하고 타이틀에서 「게임 시작」을 누르면 불러올 수 있습니다.',
+    });
+    if (c < 0) return false;
+    try {
+      if (current.some((v) => v !== 0)) await store.putSram(rom.sha1, current, 'backup');
+      await sram.replace(found[c].data);
+      toast('되살렸습니다. 처음으로 돌아가 「게임 시작」을 누르세요', 5000);
+      return true;
+    } catch (e) {
+      toast('되살리기 실패: ' + (e as Error).message, 4000);
+      return false;
+    }
   };
   const resetGame = async () => {
     const c = await choose(input, '처음으로 돌아갈까요?', ['처음으로', '취소'],
