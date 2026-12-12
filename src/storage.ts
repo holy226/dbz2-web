@@ -63,6 +63,8 @@ export class Store {
     return { ok: true, state: s };
   }
   putState(slot: Slot, s: StateRecord): Promise<void> { return this.put('state:' + slot, s); }
+  /** 버전·ROM 검사 없이 그대로 읽는다. 백업이 쓴다. */
+  async getRawState(slot: Slot): Promise<StateRecord | null> { return (await this.get<StateRecord>('state:' + slot)) ?? null; }
 
   async getSettings(): Promise<Settings> {
     return { ...DEFAULT_SETTINGS, ...(await this.get<Settings>('settings')) };

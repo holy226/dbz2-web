@@ -12,6 +12,7 @@ import { importTsv } from './text/tsv';
 import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
 import { SramKeeper, sramIn } from './sram';
+import { backupName, collectBackup, packBackup, restoreBackup, unpackBackup, type BackupData } from './backup';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
 
@@ -197,6 +198,61 @@ async function main() {
       return false;
     }
   };
+  const when = (t: number) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const SLOT_NAMES: Record<Slot, string> = { auto: '자동 저장', quick: '1번 칸', slot2: '2번 칸', slot3: '3번 칸', reset: '처음으로 가기 직전' };
+  const describeBackup = (d: BackupData) => [
+    ...(Object.entries(d.states) as [Slot, { created: number }][]).map(([slot, s]) => `${SLOT_NAMES[slot]} ${when(s.created)}`),
+    `게임 안 저장 기록: ${d.sram?.some((v) => v !== 0) ? '있음' : '없음'}`,
+  ].join(' · ');
+  const exportBackup = async (): Promise<boolean> => {
+    await saveTo('auto');
+    await keepSram();
+    const data = await collectBackup(store, rom.sha1);
+    const name = backupName(new Date());
+    const bytes = packBackup(data);
+    const file = new File([bytes as BlobPart], name, { type: 'application/zip' });
+    const c = await choose(input, '백업 파일이 준비됐습니다', ['공유 / 저장하기', '취소'],
+      { cancel: true, note: `${name} (${Math.ceil(bytes.length / 1024)}KB) — ${describeBackup(data)}` });
+    if (c !== 0) return false;
+    // 아이폰은 버튼을 누른 직후에만 공유 창을 열 수 있어서 기다리는 일 없이 바로 부른다.
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); return true; } catch (e) {
+        if ((e as Error).name === 'AbortError') return false;
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    return true;
+  };
+  const importBackup = async (): Promise<boolean> => {
+    const f = await pickFile({ title: '백업 파일 불러오기', text: '「기록 백업 파일 만들기」로 만든 .zip 파일을 고르세요.', accept: '.zip,application/zip', button: '파일 고르기' });
+    if (!f) return false;
+    let d: BackupData;
+    try { d = unpackBackup(f.bytes); } catch (e) { toast((e as Error).message, 4000); return false; }
+    if (d.romSha1 !== rom.sha1) { toast('다른 ROM의 백업이라 불러올 수 없습니다', 4000); return false; }
+    const c = await choose(input, '이 백업으로 바꿀까요?', ['바꾸기', '취소'],
+      { cancel: true, note: `${describeBackup(d)}. 파일에 든 칸과 게임 안 저장 기록이 지금 것을 대신합니다. 바꾼 뒤 앱을 다시 엽니다.` });
+    if (c !== 0) return false;
+    try {
+      await restoreBackup(store, d);
+    } catch (e) {
+      toast('불러오기 실패: ' + (e as Error).message, 4000);
+      return false;
+    }
+    savedOnHide = true; // 다시 열 때 지금 상태로 자동 저장을 덮어쓰지 않게
+    location.reload();
+    return true;
+  };
+  const backupMenu = async (): Promise<boolean> => {
+    const c = await choose(input, '기록 백업', ['백업 파일 만들기', '백업 파일 불러오기'],
+      { cancel: true, note: '저장 칸 전부와 게임 안 저장 기록을 파일 하나로 꺼내거나 다시 넣습니다. ROM은 들어가지 않습니다.' });
+    if (c === 0) return exportBackup();
+    if (c === 1) return importBackup();
+    return false;
+  };
   const resetGame = async () => {
     const c = await choose(input, '처음으로 돌아갈까요?', ['처음으로', '취소'],
       { cancel: true, note: '게임을 다시 켠 것처럼 타이틀부터 시작합니다. 게임 안에서 저장한 기록은 그대로 남습니다. 지금 상태는 「불러오기」에 「처음으로 가기 직전 상태」로 남겨 둡니다.' });
@@ -273,7 +329,7 @@ async function main() {
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
-        'ROM 다시 넣기', '패드 확인 페이지',
+        '기록 백업', 'ROM 다시 넣기', '패드 확인 페이지',
       ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
       if (c === 1) { if (!(await saveMenu())) continue; }
       else if (c === 2) { if (!(await loadMenu())) continue; }
@@ -283,11 +339,12 @@ async function main() {
       else if (c === 6) { await toggleText(); continue; }
       else if (c === 7) { await addTsv(); continue; }
       else if (c === 8) { await cycleVpad(); continue; }
-      else if (c === 9) {
+      else if (c === 9) { if (!(await backupMenu())) continue; }
+      else if (c === 10) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 10) {
+      } else if (c === 11) {
         await saveTo('auto');
         location.href = './pad.html';
         return;
