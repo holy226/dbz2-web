@@ -1,0 +1,9 @@
+# 저장 기록 서버. 배포: npx wrangler deploy (이 폴더에서)
+# 키 설정: npx wrangler secret put SAVE_KEY
+name = "dbz2-saves"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[[r2_buckets]]
+binding = "SAVES"
+bucket_name = "dbz2-saves"

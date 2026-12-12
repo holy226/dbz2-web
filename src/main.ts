@@ -12,6 +12,7 @@ import { importTsv } from './text/tsv';
 import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
 import { SramKeeper, sramIn } from './sram';
+import { CLOUD_URL, CloudSync } from './cloud';
 import { backupName, collectBackup, packBackup, restoreBackup, unpackBackup, type BackupData } from './backup';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
@@ -78,9 +79,21 @@ async function main() {
     version: STATE_VERSION, coreBuild: CORE_BUILD, romSha1: rom.sha1, patch: '', created: Date.now(), data: core.save(),
   });
   /** 저장. 실패하면 알리고 false. */
+  let cloud: CloudSync | null = null; // 아래에서 만든다
+  let cloudFailed = false;
+  let cloudLast = 0;
+  const pushCloud = () => {
+    if (!cloud) return;
+    void cloud.push().then((r) => {
+      if (r === 'ok') { cloudFailed = false; cloudLast = Date.now(); }
+      if (r === 'fail' && !cloudFailed) toast('서버에 올리지 못했습니다. 다음 저장 때 다시 올립니다.', 4000);
+      if (r === 'fail') cloudFailed = true;
+    });
+  };
   const saveTo = async (slot: Slot): Promise<boolean> => {
     try {
       await store.putState(slot, record());
+      pushCloud();
       return true;
     } catch (e) {
       toast('저장 실패: ' + (e as Error).message, 4000);
@@ -103,7 +116,9 @@ async function main() {
   }
   const sram = new SramKeeper(core, storedSram, (b) => store.putSram(rom.sha1, b));
   let sramFailed = false;
-  const keepSram = () => sram.check().then(() => { sramFailed = false; }, (e) => {
+  cloud = new CloudSync(CLOUD_URL, await store.getCloudKey().catch(() => null),
+    async () => packBackup(await collectBackup(store, rom.sha1)));
+  const keepSram = () => sram.check().then((changed) => { sramFailed = false; if (changed) pushCloud(); }, (e) => {
     if (!sramFailed) toast('게임 저장 기록 보관 실패: ' + (e as Error).message, 4000);
     sramFailed = true;
   });
@@ -246,6 +261,26 @@ async function main() {
     location.reload();
     return true;
   };
+  const cloudLabel = () => `저장 서버: ${!cloud?.key ? '연결 안 됨' : cloudFailed ? '올리기 실패' : '연결됨'}`;
+  const cloudMenu = async () => {
+    const note = !cloud?.key ? '키를 넣으면 저장할 때마다 서버에 올라가고, 올린 기록은 모두 이력으로 남습니다.'
+      : cloudLast ? `마지막으로 올린 시각: ${when(cloudLast)}` : '이번에 앱을 연 뒤로 아직 올리지 않았습니다.';
+    const c = await choose(input, '저장 서버', [cloud?.key ? '키 바꾸기' : '키 넣기', '지금 올리기'], { cancel: true, note });
+    if (c === 0) {
+      const k = prompt('저장 서버 키를 붙여 넣으세요')?.trim();
+      if (!k || !cloud) return;
+      await store.putCloudKey(k);
+      cloud.key = k;
+      cloudFailed = false;
+      await saveTo('auto');
+      const r = await cloud.push();
+      toast(r === 'ok' ? '연결됐습니다. 지금 기록을 올렸습니다.' : '올리지 못했습니다. 키를 확인해 주세요.', 4000);
+    } else if (c === 1 && cloud) {
+      await saveTo('auto');
+      const r = await cloud.push();
+      toast(r === 'ok' ? '올렸습니다' : r === 'off' ? '먼저 키를 넣어 주세요' : '올리지 못했습니다', 3000);
+    }
+  };
   const backupMenu = async (): Promise<boolean> => {
     const c = await choose(input, '기록 백업', ['백업 파일 만들기', '백업 파일 불러오기'],
       { cancel: true, note: '저장 칸 전부와 게임 안 저장 기록을 파일 하나로 꺼내거나 다시 넣습니다. ROM은 들어가지 않습니다.' });
@@ -329,7 +364,7 @@ async function main() {
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
-        '기록 백업', 'ROM 다시 넣기', '패드 확인 페이지',
+        '기록 백업', 'ROM 다시 넣기', '패드 확인 페이지', ...(CLOUD_URL ? [cloudLabel()] : []),
       ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
       if (c === 1) { if (!(await saveMenu())) continue; }
       else if (c === 2) { if (!(await loadMenu())) continue; }
@@ -348,7 +383,7 @@ async function main() {
         await saveTo('auto');
         location.href = './pad.html';
         return;
-      }
+      } else if (c === 12) { await cloudMenu(); continue; }
       break;
     }
   };

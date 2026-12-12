@@ -1,0 +1,65 @@
+import { describe, it, expect } from 'vitest';
+import worker, { type Env } from '../server/worker';
+
+/** R2 버킷 흉내 */
+function bucket() {
+  const m = new Map<string, Uint8Array>();
+  return {
+    m,
+    async put(k: string, v: ArrayBuffer | Uint8Array) { m.set(k, new Uint8Array(v instanceof Uint8Array ? v : new Uint8Array(v))); },
+    async get(k: string) {
+      const v = m.get(k);
+      return v ? { arrayBuffer: async () => v.slice().buffer } : null;
+    },
+    async list(o: { prefix?: string } = {}) {
+      return { objects: [...m.keys()].filter((k) => k.startsWith(o.prefix ?? '')).sort().map((key) => ({ key, size: m.get(key)!.length })), truncated: false };
+    },
+  };
+}
+const ORIGIN = 'https://holy226.github.io';
+const mkEnv = () => ({ SAVES: bucket(), SAVE_KEY: 'k1' }) as unknown as Env & { SAVES: ReturnType<typeof bucket> };
+const req = (path: string, init: RequestInit = {}, key: string | null = 'k1') => new Request('https://s.example' + path, {
+  ...init, headers: { Origin: ORIGIN, ...(key ? { Authorization: 'Bearer ' + key } : {}), ...(init.headers as object) },
+});
+
+describe('저장 서버', () => {
+  it('키가 틀리면 401', async () => {
+    const env = mkEnv();
+    expect((await worker.fetch(req('/backups', {}, 'nope'), env)).status).toBe(401);
+    expect((await worker.fetch(req('/backups', {}, null), env)).status).toBe(401);
+  });
+
+  it('올린 백업은 최신본과 이력 양쪽에 남는다', async () => {
+    const env = mkEnv();
+    const r = await worker.fetch(req('/backup', { method: 'PUT', body: new Uint8Array([1, 2, 3]) }), env);
+    expect(r.status).toBe(200);
+    const { name } = await r.json() as { name: string };
+    expect(name).toMatch(/^history\/\d{8}-\d{6}-\d{3}\.zip$/);
+    await worker.fetch(req('/backup', { method: 'PUT', body: new Uint8Array([4]) }), env);
+    const list = await (await worker.fetch(req('/backups'), env)).json() as { name: string }[];
+    expect(list.length).toBe(2);
+    const latest = new Uint8Array(await (await worker.fetch(req('/backup/latest'), env)).arrayBuffer());
+    expect(latest).toEqual(new Uint8Array([4]));
+    const first = new Uint8Array(await (await worker.fetch(req('/backup/' + name), env)).arrayBuffer());
+    expect(first).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('너무 큰 파일은 거절한다', async () => {
+    const env = mkEnv();
+    const r = await worker.fetch(req('/backup', { method: 'PUT', body: new Uint8Array(2_000_001) }), env);
+    expect(r.status).toBe(413);
+  });
+
+  it('없는 백업은 404', async () => {
+    expect((await worker.fetch(req('/backup/latest'), mkEnv())).status).toBe(404);
+  });
+
+  it('허용한 곳의 요청에는 CORS 헤더를 붙이고 사전 요청에 답한다', async () => {
+    const env = mkEnv();
+    const pre = await worker.fetch(req('/backup', { method: 'OPTIONS' }, null), env);
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+    const other = await worker.fetch(new Request('https://s.example/backups', { headers: { Origin: 'https://evil.example', Authorization: 'Bearer k1' } }), env);
+    expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+});
