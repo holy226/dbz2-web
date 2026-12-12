@@ -1,0 +1,37 @@
+diff --git a/source/core/NstFile.cpp b/source/core/NstFile.cpp
+index 1c47def..ecdfbcd 100644
+--- a/source/core/NstFile.cpp
++++ b/source/core/NstFile.cpp
+@@ -131,15 +131,24 @@ namespace Nes
+ 
+ 				void GetRawStorage(void*& data, ulong& size) const throw()
+ 				{
+-					if (loadBlockCount == 1)
+-					{
+-						data = loadBlock->data;
+-						size = loadBlock->size;
+-					}
+-					else
++					// dbz2-web: use the only non-empty block (Bandai LZ93D50 passes 24C02 and 24C01 slots)
++					data = 0;
++					size = 0;
++
++					for (uint i=0; i < loadBlockCount; ++i)
+ 					{
+-						data = 0;
+-						size = 0;
++						if (loadBlock[i].size)
++						{
++							if (size)
++							{
++								data = 0;
++								size = 0;
++								return;
++							}
++
++							data = loadBlock[i].data;
++							size = loadBlock[i].size;
++						}
+ 					}
+ 				}
+ 

@@ -109,3 +109,9 @@ EMSCRIPTEN_KEEPALIVE int dbz_load(const uint8_t *src, int len) {
 EMSCRIPTEN_KEEPALIVE double dbz_fps(void) { return av.timing.fps; }
 EMSCRIPTEN_KEEPALIVE double dbz_sample_rate(void) { return av.timing.sample_rate; }
 EMSCRIPTEN_KEEPALIVE int dbz_bad(void) { return bad; }
+
+/* 카트리지 저장 칩(이 게임은 24C02 EEPROM 256바이트). 없으면 크기 0. */
+EMSCRIPTEN_KEEPALIVE uint8_t *dbz_sram(void) {
+  return (uint8_t *)retro_get_memory_data(RETRO_MEMORY_SAVE_RAM);
+}
+EMSCRIPTEN_KEEPALIVE int dbz_sram_size(void) { return (int)retro_get_memory_size(RETRO_MEMORY_SAVE_RAM); }

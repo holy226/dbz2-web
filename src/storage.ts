@@ -69,6 +69,13 @@ export class Store {
   }
   putSettings(s: Settings): Promise<void> { return this.put('settings', s); }
 
+  /** 카트리지 저장 칩(게임 안 저장 기록). ROM이 다르면 null. */
+  async getSram(romSha1: string): Promise<Uint8Array | null> {
+    const r = await this.get<{ romSha1: string; data: Uint8Array }>('sram');
+    return r && r.romSha1 === romSha1 ? r.data : null;
+  }
+  putSram(romSha1: string, data: Uint8Array): Promise<void> { return this.put('sram', { romSha1, data }); }
+
   /** 다듬은 대사 파일(text.tsv). 사용자 기기에만 둔다. */
   async getTsv(): Promise<string | null> { return (await this.get<string>('tsv')) ?? null; }
   putTsv(t: string): Promise<void> { return this.put('tsv', t); }

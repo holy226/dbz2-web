@@ -44,9 +44,30 @@ export class Core {
   /** 켠 직후 상태. reset이 쓴다. */
   private readonly boot: Uint8Array;
 
-  /** 전원을 다시 켠 것처럼 처음으로 되돌린다. */
+  /** 전원을 다시 켠 것처럼 처음으로 되돌린다. 카트리지 저장 칩 내용은 그대로 둔다. */
   reset(): void {
+    const sram = this.readSram();
     this.load(this.boot);
+    this.writeSram(sram);
+  }
+
+  private sramView(): Uint8Array {
+    const n = this.m._dbz_sram_size();
+    const p = this.m._dbz_sram();
+    return n > 0 && p ? new Uint8Array(this.heap, p, n) : new Uint8Array(0);
+  }
+
+  /** 카트리지 저장 칩(게임 안 저장 기록) 사본. 칩이 없으면 길이 0. */
+  readSram(): Uint8Array {
+    return this.sramView().slice();
+  }
+
+  /** 카트리지 저장 칩에 쓴다. 크기가 다르면 쓰지 않고 false. */
+  writeSram(b: Uint8Array): boolean {
+    const v = this.sramView();
+    if (v.length === 0 || v.length !== b.length) return false;
+    v.set(b);
+    return true;
   }
 
   private get heap(): ArrayBuffer {

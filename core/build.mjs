@@ -24,6 +24,15 @@ const git = (...a) => execFileSync('git', a, { cwd: src, stdio: 'inherit' });
 if (!existsSync(src)) execFileSync('git', ['clone', '-q', 'https://github.com/libretro/nestopia.git', src], { stdio: 'inherit' });
 git('fetch', '-q', 'origin');
 git('checkout', '-q', commit);
+// 우리 패치(core/patches/*.patch)를 깨끗한 소스에 다시 적용한다. 바뀐 파일만 다시 컴파일된다.
+for (const f of readdirSync(join(here, 'patches')).filter((n) => n.endsWith('.patch')).sort()) {
+  const patch = join(here, 'patches', f);
+  try {
+    execFileSync('git', ['apply', '--reverse', '--check', patch], { cwd: src, stdio: 'pipe' });
+    continue; // 이미 적용됨
+  } catch { /* 아직 안 됨 */ }
+  git('apply', patch);
+}
 
 // Makefile.common의 소스 목록을 그대로 쓴다.
 const mk = readFileSync(join(src, 'libretro', 'Makefile.common'), 'utf8');

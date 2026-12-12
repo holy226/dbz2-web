@@ -80,4 +80,22 @@ suite('Core', () => {
     expect(core.ram).toEqual(other.ram);
     expect(core.rgb).toEqual(other.rgb);
   });
+
+  it('카트리지 저장 칩은 256바이트이고 쓰고 읽을 수 있다', () => {
+    const before = core.readSram();
+    expect(before.length).toBe(256);
+    const b = before.slice();
+    b[0] = 0x5a; b[255] = 0xa5;
+    core.writeSram(b);
+    expect(core.readSram()).toEqual(b);
+    core.writeSram(before);
+  });
+
+  it('reset해도 카트리지 저장 칩 내용은 남는다', () => {
+    const b = core.readSram().slice();
+    b[10] = 0x77;
+    core.writeSram(b);
+    core.reset();
+    expect(core.readSram()[10]).toBe(0x77);
+  });
 });

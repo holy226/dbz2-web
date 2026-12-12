@@ -11,6 +11,7 @@ import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
 import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
+import { SramKeeper } from './sram';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
 
@@ -89,11 +90,28 @@ async function main() {
     r === 'none' ? '저장이 없습니다' : r === 'other-rom' ? '다른 ROM의 저장이라 불러올 수 없습니다' : '이전 버전 저장이라 불러올 수 없습니다';
 
   const auto = await store.getState('auto', CORE_BUILD, rom.sha1);
+  // 게임 안 저장 기록(카트리지 저장 칩). 아직 따로 보관한 적이 없으면 자동 저장 상태 안의 기록을 꺼내 쓴다.
+  let storedSram = await store.getSram(rom.sha1).catch(() => null);
+  if (!storedSram && auto.ok) {
+    try {
+      core.load(auto.state.data);
+      storedSram = core.readSram();
+      core.reset();
+      if (storedSram.length > 0) await store.putSram(rom.sha1, storedSram);
+    } catch { /* 못 꺼내면 빈 칩 */ }
+  }
+  const sram = new SramKeeper(core, storedSram, (b) => store.putSram(rom.sha1, b));
+  let sramFailed = false;
+  const keepSram = () => sram.check().then(() => { sramFailed = false; }, (e) => {
+    if (!sramFailed) toast('게임 저장 기록 보관 실패: ' + (e as Error).message, 4000);
+    sramFailed = true;
+  });
+  setInterval(() => void keepSram(), 2000);
   if (auto.ok) {
     const c = await choose(input, '격신 프리저 2', ['이어하기', '처음부터'],
       { note: `마지막 자동 저장: ${new Date(auto.state.created).toLocaleString('ko-KR')}` });
     if (c === 0) {
-      try { core.load(auto.state.data); } catch (e) { toast((e as Error).message + ' — 처음부터 시작합니다', 4000); }
+      try { core.load(auto.state.data); sram.restore(); } catch (e) { toast((e as Error).message + ' — 처음부터 시작합니다', 4000); }
     }
   } else if (auto.reason !== 'none') {
     await choose(input, reasonText(auto.reason), ['처음부터 시작']);
@@ -108,7 +126,7 @@ async function main() {
   const loadFrom = async (slot: Slot, done = '불러왔습니다'): Promise<boolean> => {
     try {
       const r = await store.getState(slot, CORE_BUILD, rom.sha1);
-      if (r.ok) { core.load(r.state.data); textOverlay.reset(); loop.draw(); toast(done); return true; }
+      if (r.ok) { core.load(r.state.data); sram.restore(); textOverlay.reset(); loop.draw(); toast(done); return true; }
       toast(reasonText(r.reason));
     } catch (e) {
       toast('불러오기 실패: ' + (e as Error).message, 4000);
@@ -146,7 +164,7 @@ async function main() {
   };
   const resetGame = async () => {
     const c = await choose(input, '처음으로 돌아갈까요?', ['처음으로', '취소'],
-      { cancel: true, note: '게임을 다시 켠 것처럼 타이틀부터 시작합니다. 지금 상태는 「불러오기」에 「처음으로 가기 직전 상태」로 남겨 둡니다.' });
+      { cancel: true, note: '게임을 다시 켠 것처럼 타이틀부터 시작합니다. 게임 안에서 저장한 기록은 그대로 남습니다. 지금 상태는 「불러오기」에 「처음으로 가기 직전 상태」로 남겨 둡니다.' });
     if (c !== 0) return false;
     if (!(await saveTo('reset'))) return false;
     core.reset();
@@ -291,6 +309,7 @@ async function main() {
     loop.stop();
     if (savedOnHide) return; // 메뉴가 열려 있어도 저장, 두 번은 안 함
     savedOnHide = true;
+    void keepSram();
     void saveTo('auto');
   };
   const show = () => {

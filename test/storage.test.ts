@@ -103,3 +103,18 @@ describe('Store', () => {
     expect(CORE_BUILD).toMatch(/^[0-9a-f]{40}-glue1$/);
   });
 });
+
+describe('카트리지 저장 칩', () => {
+  it('없으면 null, 넣으면 그대로 돌려준다', async () => {
+    const s = await fresh();
+    expect(await s.getSram('r1')).toBeNull();
+    await s.putSram('r1', new Uint8Array([1, 2, 3]));
+    expect(await s.getSram('r1')).toEqual(new Uint8Array([1, 2, 3]));
+  });
+
+  it('다른 ROM의 저장 칩은 주지 않는다', async () => {
+    const s = await fresh();
+    await s.putSram('r1', new Uint8Array([9]));
+    expect(await s.getSram('r2')).toBeNull();
+  });
+});
