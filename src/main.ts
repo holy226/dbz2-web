@@ -247,6 +247,10 @@ async function main() {
     if (!f) return false;
     let d: BackupData;
     try { d = unpackBackup(f.bytes); } catch (e) { toast((e as Error).message, 4000); return false; }
+    return applyBackup(d);
+  };
+  /** 백업 내용으로 저장 칸과 게임 안 저장을 바꾸고 앱을 다시 연다. */
+  const applyBackup = async (d: BackupData): Promise<boolean> => {
     if (d.romSha1 !== rom.sha1) { toast('다른 ROM의 백업이라 불러올 수 없습니다', 4000); return false; }
     const c = await choose(input, '이 백업으로 바꿀까요?', ['바꾸기', '취소'],
       { cancel: true, note: `${describeBackup(d)}. 파일에 든 칸과 게임 안 저장 기록이 지금 것을 대신합니다. 바꾼 뒤 앱을 다시 엽니다.` });
@@ -265,13 +269,20 @@ async function main() {
   const cloudMenu = async () => {
     const note = !cloud?.key ? '키를 넣으면 저장할 때마다 서버에 올라가고, 올린 기록은 모두 이력으로 남습니다.'
       : cloudLast ? `마지막으로 올린 시각: ${when(cloudLast)}` : '이번에 앱을 연 뒤로 아직 올리지 않았습니다.';
-    const c = await choose(input, '저장 서버', [cloud?.key ? '키 바꾸기' : '키 넣기', '지금 올리기'], { cancel: true, note });
+    const c = await choose(input, '저장 서버', [cloud?.key ? '키 바꾸기' : '키 넣기', '지금 올리기', '서버에서 불러오기'], { cancel: true, note });
     if (c === 0) {
       const k = prompt('저장 서버 키를 붙여 넣으세요')?.trim();
       if (!k || !cloud) return;
       await store.putCloudKey(k);
       cloud.key = k;
       cloudFailed = false;
+      // 게임 안 저장이 없는 새 기기(예: 홈 화면 앱)면 빈 기록을 올리지 않고 서버 기록부터 고르게 한다.
+      const has = (await store.getSram(rom.sha1).catch(() => null))?.some((v) => v !== 0);
+      if (!has) {
+        toast('연결됐습니다. 서버 기록을 찾는 중…', 3000);
+        await pullCloud();
+        return;
+      }
       await saveTo('auto');
       const r = await cloud.push();
       toast(r === 'ok' ? '연결됐습니다. 지금 기록을 올렸습니다.' : '올리지 못했습니다. 키를 확인해 주세요.', 4000);
@@ -279,7 +290,33 @@ async function main() {
       await saveTo('auto');
       const r = await cloud.push();
       toast(r === 'ok' ? '올렸습니다' : r === 'off' ? '먼저 키를 넣어 주세요' : '올리지 못했습니다', 3000);
+    } else if (c === 2) {
+      await pullCloud();
     }
+  };
+  /** 서버 이력에서 골라 불러온다. 최신 것부터 몇 개만 받아 본다. */
+  const pullCloud = async (): Promise<boolean> => {
+    if (!cloud?.key) { toast('먼저 키를 넣어 주세요', 3000); return false; }
+    const found: { label: string; d: BackupData }[] = [];
+    try {
+      const list = await cloud.list();
+      for (const e of list.slice(0, 12)) {
+        let d: BackupData;
+        try { d = unpackBackup(await cloud.download(e.name)); } catch { continue; }
+        if (d.romSha1 !== rom.sha1) continue;
+        const has = d.sram?.some((v) => v !== 0);
+        found.push({ label: `${when(e.time.getTime())} 올림 · 게임 안 저장 ${has ? '있음' : '없음'}`, d });
+        if (found.length >= 6) break;
+      }
+    } catch (e) {
+      toast((e as Error).message, 4000);
+      return false;
+    }
+    if (found.length === 0) { toast('불러올 서버 기록이 없습니다', 3000); return false; }
+    const c = await choose(input, '어느 기록을 불러올까요?', found.map((f) => f.label),
+      { cancel: true, note: '서버에 올라간 시각입니다. 맨 위가 가장 최근입니다. 고른 뒤 내용을 한 번 더 보여 드립니다.' });
+    if (c < 0) return false;
+    return applyBackup(found[c].d);
   };
   const backupMenu = async (): Promise<boolean> => {
     const c = await choose(input, '기록 백업', ['백업 파일 만들기', '백업 파일 불러오기'],

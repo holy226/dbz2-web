@@ -5,6 +5,14 @@ export const CLOUD_URL = 'https://dbz2-saves.own-site.workers.dev';
 
 export type PushResult = 'ok' | 'off' | 'fail';
 
+export interface CloudEntry { name: string; size: number; time: Date }
+
+/** history/YYYYMMDD-HHMMSS-mmm.zip(세계 표준시) → 시각. */
+function stampTime(name: string): Date {
+  const m = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-(\d{3})/.exec(name);
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], +m[7])) : new Date(0);
+}
+
 export class CloudSync {
   private running: Promise<PushResult> | null = null;
   private again: Promise<PushResult> | null = null;
@@ -27,6 +35,30 @@ export class CloudSync {
       this.again = this.running.then(() => { this.again = null; return this.push(); });
     }
     return this.again;
+  }
+
+  private async get(path: string): Promise<Response> {
+    if (!this.url || !this.key) throw new Error('먼저 키를 넣어 주세요');
+    let r: Response;
+    try {
+      r = await this.fetchFn(this.url + path, { headers: { Authorization: 'Bearer ' + this.key } });
+    } catch {
+      throw new Error('서버에 닿지 않습니다. 인터넷 연결을 확인해 주세요');
+    }
+    if (r.status === 401) throw new Error('키가 맞지 않습니다');
+    if (!r.ok) throw new Error(`서버 오류 (${r.status})`);
+    return r;
+  }
+
+  /** 서버에 쌓인 이력. 최신 것부터. */
+  async list(): Promise<CloudEntry[]> {
+    const l = (await (await this.get('/backups')).json()) as { name: string; size: number }[];
+    return l.map((e) => ({ ...e, time: stampTime(e.name) })).sort((p, q) => q.time.getTime() - p.time.getTime());
+  }
+
+  /** 이력 파일 하나를 받는다. */
+  async download(name: string): Promise<Uint8Array> {
+    return new Uint8Array(await (await this.get('/backup/' + name)).arrayBuffer());
   }
 
   private async send(): Promise<PushResult> {
