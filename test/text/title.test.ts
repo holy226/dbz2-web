@@ -63,6 +63,11 @@ describe('planTitle (타이틀 일본어 메뉴 → 한국어)', () => {
     expect(jobs.map((j) => [j.text, j.x, j.right, j.center])).toEqual([['기록 1', 8, 12, false]]);
   });
 
+  it('기록 고르기 아래 「さいしょから」는 「처음부터」', () => {
+    const jobs = planTitle(screen({ 22: '       さいしょから' }), 17);
+    expect(jobs.map((j) => [j.text, j.x, j.right, j.center])).toEqual([['처음부터', 13, 19, false]]);
+  });
+
   it('모르는 글자가 섞인 줄과 다른 장면은 건드리지 않는다', () => {
     expect(planTitle(screen({ 20: 'データ¤かんり' }), 18)).toEqual([]);
     expect(planTitle(screen({ 20: 'データ かんり' }), 3)).toEqual([]);

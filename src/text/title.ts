@@ -13,7 +13,7 @@ const KANA = new Map<number, string>([
   [0x20c12a9d, 'う'], [0xf7579938, 'つ'], [0xc67ede17, 'し'], [0xdc142e25, 'ま'],
   [0xa2cff0b1, 'す'], [0x00f0772d, 'か'], [0x97e676e5, '?'], [0xe907fa05, 'ん'],
   [0x121ee3ea, 'り'], [0x8edf1aeb, 'け'], [0x60a54710, 'は'], [0x85edc5cc, 'い'],
-  [0x184d6461, 'え'],
+  [0x184d6461, 'え'], [0xd48eb8bc, 'さ'], [0xfc1dc9b9, 'ょ'], [0xec5fd6eb, 'ら'],
 ]);
 
 /** 첫 화면 메뉴(「게임 시작 / 천하제일무도회 / データ管理」)를 알아볼 조각 두 개. */
@@ -46,6 +46,7 @@ const RULES: { re: RegExp; out: (m: RegExpExecArray) => string; center: boolean 
   { re: /テータ かんり/, out: () => '기록 관리', center: true },
   { re: /テータを うつす/, out: () => '기록 복사', center: false },
   { re: /テータを けす/, out: () => '기록 지우기', center: false },
+  { re: /さいしょから/, out: () => '처음부터', center: false },
   { re: /(?<![^ ])いいえ(?![^ ])/, out: () => '아니요', center: false },
   { re: /(?<![^ ])はい(?![^ ])/, out: () => '예', center: false },
   { re: /テータ([12])/, out: (m) => `기록 ${m[1]}`, center: false },
