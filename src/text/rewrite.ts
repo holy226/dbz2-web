@@ -5,7 +5,7 @@ import { attach, fixRom, fixText, josa } from './pret';
 import { formatTemplate, NAME_SLOTS } from './caption';
 import { decodeRaw, hexBytes } from './romtext';
 
-export interface Run { text: string; x: number; y: number }
+export interface Run { text: string; x: number; y: number; /** 끝 칸 다음(덧그리기 줄에만 있음). */ right?: number }
 
 interface Entry { rule: number; idx: number; out: string }
 interface Pattern { re: RegExp; slots: string[]; rule: number; idx: number; out: string }

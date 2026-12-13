@@ -4,6 +4,8 @@ import { Rewriter } from './rewrite';
 import { Dialogue } from './dialogue';
 import { Hangul } from './hangul';
 import { FONT_FAMILY } from './pret';
+import type { Run } from './rewrite';
+import { covers, drawTitle, titleJobs } from './title';
 
 export type TextMode = 'hd' | 'original';
 
@@ -68,8 +70,12 @@ export class TextOverlay {
       const c = this.caption;
       const old = this.oldLines;
       const area = this.oldArea;
-      this.hangul.hide = c && old.size > 0 ? (j) => old.has(j.text) && inside(area, j) : null;
+      // 웹 추가: 타이틀의 일본어가 남은 메뉴는 한국어로 바꿔 그리고, 그 자리의 엉터리 한글은 쓰지 않는다.
+      const title = titleJobs(rgb, ram);
+      const oldHide = c && old.size > 0 ? (j: Run) => old.has(j.text) && inside(area, j) : null;
+      this.hangul.hide = title.length > 0 ? (j) => covers(title, j) || !!oldHide?.(j) : oldHide;
       this.hangul.draw(ctx, rgb);
+      drawTitle(ctx, rgb, title);
       if (!c) return;
       c.find(rgb, ram);
       // 다듬은 대사가 덮고 있던 원문 줄을 기억해 둔다. 페이지가 넘어가며 패미컴이 그 줄들을
