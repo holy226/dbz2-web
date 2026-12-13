@@ -3,7 +3,7 @@
 import { CODES, PAIR, SINGLE } from './hangul-tables';
 import { css, fitWidth, fixRom, josa, line, width } from './pret';
 import type { Rewriter, Run } from './rewrite';
-import { partyTable, statusLeaders, type Job } from './status';
+import { partyTable, skillTable, statusLeaders, type Job } from './status';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -199,7 +199,7 @@ export class Hangul {
       n = i;
     }
     // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
-    jobs = partyTable(statusLeaders(jobs));
+    jobs = skillTable(partyTable(statusLeaders(jobs)));
     this.runs = jobs;
     const texts = (this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text))))
       .map((t, k) => {

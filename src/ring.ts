@@ -53,3 +53,26 @@ export class Ring {
 export function catchUp(size: number, target: number): number {
   return size > target ? 100 : 0;
 }
+
+/** 기기에 맞춰 버퍼 목표를 정한다: 작게 시작해 끊기면 늘리고, 오래 안 끊기면 다시 줄인다. */
+export class Pacer {
+  private ms = 25;
+  private calm = -1; // 마지막 조정 시각(초)
+
+  constructor(private rate: number) {}
+
+  get targetMs(): number { return this.ms; }
+  get target(): number { return Math.round((this.ms / 1000) * this.rate); }
+  get limit(): number { return this.target * 2; }
+
+  /** now: 초, short: 이번에 소리가 모자랐나, flowing: 최근에 소리가 들어오고 있었나. */
+  tick(now: number, short: boolean, flowing: boolean): void {
+    if (short && flowing) {
+      if (now - this.calm >= 0.05) this.ms = Math.min(80, this.ms + 5);
+      this.calm = now;
+    } else if (now - this.calm >= 5) {
+      this.ms = Math.max(20, this.ms - 2);
+      this.calm = now;
+    }
+  }
+}

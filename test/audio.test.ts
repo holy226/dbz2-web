@@ -55,3 +55,35 @@ describe('소리 지연 줄이기', () => {
     expect(catchUp(3000, 2400)).toBeGreaterThan(0);
   });
 });
+
+import { Pacer } from '../src/ring';
+
+describe('소리 버퍼 목표 자동 조절', () => {
+  it('처음엔 작게(약 25ms) 시작한다', () => {
+    const p = new Pacer(48000);
+    expect(p.targetMs).toBeCloseTo(25, 0);
+  });
+  it('소리가 오는 중에 모자라면 목표를 늘린다', () => {
+    const p = new Pacer(48000);
+    p.tick(0.1, true, true);
+    expect(p.targetMs).toBeGreaterThan(25);
+  });
+  it('소리가 멈춘 동안(메뉴 등) 모자란 건 무시한다', () => {
+    const p = new Pacer(48000);
+    p.tick(0.1, true, false);
+    expect(p.targetMs).toBeCloseTo(25, 0);
+  });
+  it('한동안 끊김이 없으면 다시 줄이되 20ms 아래로는 안 간다', () => {
+    const p = new Pacer(48000);
+    for (let i = 0; i < 5; i++) p.tick(i * 0.01, true, true);
+    const high = p.targetMs;
+    for (let t = 1; t < 200; t += 0.5) p.tick(t, false, true);
+    expect(p.targetMs).toBeLessThan(high);
+    expect(p.targetMs).toBeGreaterThanOrEqual(20);
+  });
+  it('80ms 위로는 안 간다', () => {
+    const p = new Pacer(48000);
+    for (let i = 0; i < 100; i++) p.tick(i, true, true);
+    expect(p.targetMs).toBeLessThanOrEqual(80);
+  });
+});

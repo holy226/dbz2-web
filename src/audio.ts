@@ -27,16 +27,16 @@ export class Audio {
   private muted = false;
 
   /** 진단: 최근 0.5초 평균 버퍼(ms)와 끊김 횟수. */
-  stats = { ms: 0, gaps: 0 };
+  stats = { ms: 0, gaps: 0, target: 0 };
 
   private constructor(private ctx: AudioContext, private node: AudioWorkletNode) {
-    node.port.onmessage = (e: MessageEvent<{ ms: number; gaps: number }>) => { this.stats = e.data; };
+    node.port.onmessage = (e: MessageEvent<{ ms: number; gaps: number; target: number }>) => { this.stats = e.data; };
   }
 
   /** 메뉴에 보일 소리 지연(버퍼 + 기기 출력). 블루투스 이어폰 지연은 기기가 알려 주지 않으면 빠진다. */
   latencyText(): string {
     const out = ((this.ctx.baseLatency || 0) + ((this.ctx as AudioContext & { outputLatency?: number }).outputLatency || 0)) * 1000;
-    return `소리 지연 ${Math.round(this.stats.ms + out)}ms (버퍼 ${Math.round(this.stats.ms)} · 출력 ${Math.round(out)} · 끊김 ${this.stats.gaps})`;
+    return `소리 지연 ${Math.round(this.stats.ms + out)}ms (버퍼 ${Math.round(this.stats.ms)} · 출력 ${Math.round(out)} · 목표 ${Math.round(this.stats.target)} · 끊김 ${this.stats.gaps})`;
   }
 
   static async create(): Promise<Audio> {

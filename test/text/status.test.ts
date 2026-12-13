@@ -49,3 +49,30 @@ describe('동료 목록 표', () => {
     expect(partyTable(jobs)).toEqual(jobs);
   });
 });
+
+import { skillTable } from '../../src/text/status';
+
+describe('필살기 창', () => {
+  const rows = [
+    J('필살기', 11, 17, 2), J('소모BE', 25, 29, 2),
+    J('에너지파', 10, 18, 4), J('10', 27, 29, 4),
+    J('사신권', 12, 18, 8), J('80', 27, 29, 8),
+    J('사신권・기공포', 11, 22, 10), J('180', 26, 29, 10),
+    J('BE', 5, 7, 10), J('태양권', 10, 16, 12), J('30', 27, 29, 12), J('60', 5, 7, 11),
+  ];
+  test('기술 이름은 같은 칸에서 시작하고, 표 글자 크기는 하나로', () => {
+    const out = skillTable(rows);
+    const names = out.filter((j) => j.y > 2 && j.x > 8 && !/^\d+$/.test(j.text));
+    expect(new Set(names.map((j) => j.x))).toEqual(new Set([10]));
+    expect(new Set(out.filter((j) => j.x > 8).map((j) => j.size))).toEqual(new Set([33]));
+  });
+  test('얼굴 아래 BE 숫자는 건드리지 않는다', () => {
+    const out = skillTable(rows);
+    expect(out.find((j) => j.text === 'BE')).toEqual(rows[8]);
+    expect(out.find((j) => j.text === '60' && j.x === 5)).toEqual(rows[11]);
+  });
+  test('소모BE 제목이 없으면 그대로', () => {
+    const jobs = [J('사신권', 12, 18, 8)];
+    expect(skillTable(jobs)).toEqual(jobs);
+  });
+});

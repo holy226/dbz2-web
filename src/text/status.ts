@@ -44,3 +44,19 @@ export function partyTable<T extends Job>(jobs: T[]): T[] {
   }
   return out;
 }
+
+/** 웹 추가: 필살기 창(「필살기」「소모BE」 제목). 기술 이름은 가장 왼쪽 이름 칸에 맞추고, 표 글자 크기는 하나로. */
+export function skillTable<T extends Job>(jobs: T[]): T[] {
+  const cost = jobs.find((j) => j.text === '소모BE');
+  const title = jobs.find((j) => j.y === cost?.y && j.text.includes('필살기'));
+  if (!cost || !title) return jobs;
+  const inTable = (j: T) => j.y >= cost.y && j.x >= title.x - 3;
+  const names = jobs.filter((j) => inTable(j) && j.y > cost.y && !/^\d+$/.test(j.text));
+  const left = Math.min(...names.map((j) => j.x));
+  const size = 33;
+  return jobs.map((j) => {
+    if (!inTable(j)) return j;
+    if (names.includes(j)) return { ...j, x: left, right: Math.max(j.right, left + 1), size };
+    return { ...j, size };
+  });
+}
