@@ -66,8 +66,9 @@ export class Rewriter {
       // 한 번에 바꾼다(에네르기파→에너지파, 가메하메파→에네르기파가 서로 다시 바뀌지 않게).
       // 화면에서는 글자 사이에 띄어쓰기가 끼거나 빠질 수 있다.
       // 열쇠는 norm()을 거쳐 한글·숫자·영문뿐이라 정규식 특수문자가 없다.
-      const alt = sorted.map((k) => [...k].join(' ?')).join('|');
-      this.words = new RegExp(`(^|[^가-힣])(${alt})(으로|로|[이가을를은는과와])?(?![가-힣])`, 'g');
+      // 장 이름(고! 나메크성!)처럼 글자 사이에 문장부호가 낀 이름표도 있다.
+      const alt = sorted.map((k) => [...k].join('[!?,.]? ?')).join('|');
+      this.words = new RegExp(`(^|[^가-힣])(${alt})(으로|로|[이가을를은는과와])?([!?]*)(?![가-힣])`, 'g');
     }
     const fixed = NAME_SLOTS.map((n) => names.get(n) ?? '');
     const menu = (this.menu = new Set([...names.values()].map(norm)));
@@ -198,8 +199,9 @@ export class Rewriter {
     // 대사 파일 이름표로 바꾼 부분은 표시해 두고, 나머지에만 기본 교정을 한다(두 번 바뀌지 않게).
     const done: string[] = [];
     const s = this.words
-      ? text.replace(this.words, (_m, pre: string, word: string, tail: string | undefined) => {
-        done.push(attach(this.wordMap.get(norm(word)) ?? word, tail ?? ''));
+      ? text.replace(this.words, (_m, pre: string, word: string, tail: string | undefined, punct: string) => {
+        const to = this.wordMap.get(norm(word)) ?? word;
+        done.push(attach(to, tail ?? '') + (/[!?]$/.test(to) && !tail ? '' : punct));
         return pre + '' + (done.length - 1) + '';
       })
       : text;

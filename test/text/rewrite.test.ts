@@ -152,4 +152,10 @@ describe('Rewriter ghost guard', () => {
   test('a typed prefix of exactly one row still follows it', () => {
     expect('그 순간 모두가 달아났다'.startsWith(one(new Rewriter(tsv), '그때 모두 도망'))).toBe(true);
   });
+
+  test('장 이름처럼 「!」가 낀 이름표도 대사 파일 이름으로 바꾼다 (고! 나메크성! → 나메크성으로!)', () => {
+    const r = new Rewriter(row('N135', '고! 나메크성!', '나메크성으로!'));
+    expect(one(r, '고! 나메크성!')).toBe('나메크성으로!');
+    expect(one(r, '고!나메크성!')).toBe('나메크성으로!');
+  });
 });
