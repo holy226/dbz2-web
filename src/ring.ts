@@ -29,17 +29,27 @@ export class Ring {
     this.count = maxFrames;
   }
 
-  /** out을 채우고 실제로 읽은 프레임 수를 돌려준다. 모자란 부분은 0. */
-  pull(out: Float32Array): number {
+  /** out을 채우고 실제로 읽은 프레임 수를 돌려준다. 모자란 부분은 0.
+   *  skip > 0이면 skip 프레임마다 원본 한 프레임을 건너뛴다(쌓인 지연을 조금씩 줄인다). */
+  pull(out: Float32Array, skip = 0): number {
     const want = out.length >> 1;
-    const n = Math.min(want, this.count);
-    for (let i = 0; i < n; i++) {
-      out[i * 2] = this.buf[this.head * 2];
-      out[i * 2 + 1] = this.buf[this.head * 2 + 1];
+    let n = 0;
+    for (; n < want && this.count > 0; n++) {
+      out[n * 2] = this.buf[this.head * 2];
+      out[n * 2 + 1] = this.buf[this.head * 2 + 1];
       this.head = (this.head + 1) % this.cap;
+      this.count--;
+      if (skip > 0 && (n + 1) % skip === 0 && this.count > 0) {
+        this.head = (this.head + 1) % this.cap;
+        this.count--;
+      }
     }
-    this.count -= n;
     out.fill(0, n * 2);
     return n;
   }
+}
+
+/** 쌓인 프레임이 목표보다 많으면 몇 프레임마다 하나씩 건너뛸지(0 = 건너뛰지 않음). 약 1% 빠르게 읽어 지연을 줄인다. */
+export function catchUp(size: number, target: number): number {
+  return size > target ? 100 : 0;
 }

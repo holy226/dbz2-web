@@ -3,7 +3,7 @@ import { line } from '../../src/text/pret';
 import { Hangul } from '../../src/text/hangul';
 import { Caption } from '../../src/text/caption';
 import { fakeCtx } from './fake-ctx';
-import { blankScreen, letter, noise, word } from './glyph-helpers';
+import { blankScreen, letter, noise, pairLetter, word } from './glyph-helpers';
 
 const CREAM = 0xff000000 | 16242853;
 
@@ -156,5 +156,26 @@ describe('상태창 고치기', () => {
     const texts = ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
     expect(texts.join('|')).not.toContain('크보');
     expect(texts).toContain('500');
+  });
+
+  test('줄 가운데 홀로 있는 「암호」는 「무도회 암호」로 넓혀 쓴다', () => {
+    const rgb = blankScreen();
+    pairLetter(rgb, 14, 6, '암');
+    letter(rgb, 16, 6, '호');
+    const ctx = fakeCtx();
+    new Hangul().draw(ctx, rgb);
+    expect(ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1])).toEqual(['무도회 암호']);
+    expect(ctx.log.some((c) => c[0] === 'fillRect' && c[1] === 12 * 32 && c[3] === 7 * 32)).toBe(true);
+  });
+
+  test('다른 글자와 한 줄에 있는 「암호」는 그대로 둔다', () => {
+    const rgb = blankScreen();
+    pairLetter(rgb, 4, 20, '저');
+    pairLetter(rgb, 6, 20, '장');
+    pairLetter(rgb, 14, 20, '암');
+    letter(rgb, 16, 20, '호');
+    const ctx = fakeCtx();
+    new Hangul().draw(ctx, rgb);
+    expect(ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1])).toContain('암호');
   });
 });

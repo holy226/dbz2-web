@@ -139,7 +139,7 @@ export class Hangul {
     const letters = this.letters;
     this.runs = [];
     if (letters.length === 0) return;
-    const jobs: { text: string; x: number; y: number; right: number; mid: number; ink: number }[] = [];
+    const jobs: { text: string; x: number; y: number; right: number; mid: number; ink: number; center?: boolean }[] = [];
     let n = 0;
     while (n < letters.length) {
       const g = letters[n];
@@ -165,6 +165,14 @@ export class Hangul {
       }
       ctx.fillStyle = css(paper);
       ctx.fillRect(x * 32, top, (right - x) * 32, tall);
+      // 웹 추가: 상태창 가운데 홀로 있는 「암호」는 천하제일무도회용이라 「무도회 암호」로 좌우 두 칸씩 넓혀 쓴다.
+      if (i - n === 2 && letters[n].letter + letters[n + 1].letter === '암호'
+        && letters.every((l, k) => k === n || k === n + 1 || l.y !== y) && x >= 2 && right <= 30) {
+        ctx.fillRect((x - 2) * 32, top, (right - x + 4) * 32, tall);
+        jobs.push({ text: '무도회 암호', x: x - 2, y, right: right + 2, mid: top + tall * 0.5, ink: g.ink, center: true });
+        n = i;
+        continue;
+      }
       let count = i - n;
       if (letters[i - 1].letter === ' ') {
         right--;
@@ -206,7 +214,8 @@ export class Hangul {
       const room = Math.fround((j.right - j.x) * 32 - 2);
       let left = j.x * 32;
       // 숫자 칸은 오른쪽 맞춤. 웹: 원문 기준으로 본다(계왕권3배 → 3배 계왕권처럼 고쳐서 숫자로 시작해도 이름이다).
-      if (j.text.length > 0 && j.text[0] >= '0' && j.text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
+      if (j.center) left += Math.max(0, (room - fitWidth(text, size)) / 2);
+      else if (j.text.length > 0 && j.text[0] >= '0' && j.text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
       // 웹 추가: 「필살기」처럼 글자가 아닌 그림 사이에 낀 위쪽 제목은 가운데에 둔다.
       else if (j.y < 14 && j.x > 0 && j.right < 32 && match(rgb, 2048 * j.y + 8 * (j.x - 1)).id === 0
         && match(rgb, 2048 * j.y + 8 * j.right).id === 0) left += Math.max(0, (room - fitWidth(text, size)) / 2);

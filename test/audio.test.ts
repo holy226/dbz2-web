@@ -37,3 +37,21 @@ describe('소리', () => {
     expect([...out]).toEqual([4, 4, 5, 5]);
   });
 });
+
+import { Ring as R2, catchUp } from '../src/ring';
+
+describe('소리 지연 줄이기', () => {
+  const frames = (n: number) => { const f = new Float32Array(n * 2); for (let i = 0; i < n; i++) f[i * 2] = f[i * 2 + 1] = i; return f; };
+  it('skip을 주면 그만큼 원본 프레임을 건너뛰며 읽는다', () => {
+    const r = new R2(100);
+    r.push(frames(10));
+    const out = new Float32Array(8);
+    r.pull(out, 2);
+    expect(Array.from(out.filter((_, i) => i % 2 === 0))).toEqual([0, 1, 3, 4]);
+    expect(r.size).toBe(4);
+  });
+  it('목표보다 많이 쌓이면 조금씩 건너뛰고, 아니면 그대로', () => {
+    expect(catchUp(1000, 2400)).toBe(0);
+    expect(catchUp(3000, 2400)).toBeGreaterThan(0);
+  });
+});
