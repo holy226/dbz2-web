@@ -3,7 +3,7 @@
 import { CODES, PAIR, SINGLE } from './hangul-tables';
 import { css, fitWidth, fixRom, josa, line, width } from './pret';
 import type { Rewriter, Run } from './rewrite';
-import { statusLeaders, type Job } from './status';
+import { partyTable, statusLeaders, type Job } from './status';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -140,7 +140,7 @@ export class Hangul {
     const letters = this.letters;
     this.runs = [];
     if (letters.length === 0) return;
-    let jobs: (Job & { center?: boolean })[] = [];
+    let jobs: Job[] = [];
     let n = 0;
     while (n < letters.length) {
       const g = letters[n];
@@ -199,7 +199,7 @@ export class Hangul {
       n = i;
     }
     // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
-    jobs = statusLeaders(jobs);
+    jobs = partyTable(statusLeaders(jobs));
     this.runs = jobs;
     const texts = (this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text))))
       .map((t, k) => {
@@ -212,7 +212,7 @@ export class Hangul {
     jobs.forEach((j, k) => {
       if (this.hide?.(j)) return;
       const text = texts[k];
-      const size = j.y < 12 ? 33 : 38;
+      const size = j.size ?? (j.y < 12 ? 33 : 38);
       const room = Math.fround((j.right - j.x) * 32 - 2);
       if (j.lead) return leader(ctx, j.lead.label, j.lead.value, css(j.ink), j.x * 32, j.mid, size, room);
       let left = j.x * 32;

@@ -21,3 +21,31 @@ describe('상태창 위쪽 두 줄 정렬', () => {
     expect(statusLeaders(jobs)).toEqual(jobs);
   });
 });
+
+import { partyTable } from '../../src/text/status';
+
+describe('동료 목록 표', () => {
+  const rows = [
+    J('HP', 10, 12, 2), J('BP', 17, 19, 2), J('BE', 25, 27, 2),
+    J('오반', 3, 6, 4), J('60', 12, 14, 4), J('1800', 19, 23, 4), J('55', 26, 28, 4),
+    J('/60', 13, 16, 5), J('/55', 27, 30, 5),
+    J('천진반', 3, 9, 13), J('75', 12, 14, 13), J('2100', 19, 23, 13), J('60', 26, 28, 13),
+    J('/75', 13, 16, 14), J('/60', 27, 30, 14),
+  ];
+  test('현재/최대를 한 줄로 합치고 제목 가운데에 맞춘다', () => {
+    const out = partyTable(rows);
+    const at = (y: number) => out.filter((j) => j.y === y).map((j) => [j.text, (j.x + j.right) / 2, !!j.center]);
+    expect(at(4)).toEqual([['오반', 4.5, false], ['60/60', 11, true], ['1800', 18, true], ['55/55', 26, true]]);
+    expect(at(5)).toEqual([]);
+    expect(at(14)).toEqual([]);
+    expect(at(13).map((r) => r[0])).toEqual(['천진반', '75/75', '2100', '60/60']);
+  });
+  test('표 안 글자 크기를 하나로 맞춘다', () => {
+    const sizes = new Set(partyTable(rows).map((j) => j.size));
+    expect(sizes.size).toBe(1);
+  });
+  test('HP·BP·BE 제목이 없으면 그대로', () => {
+    const jobs = [J('60', 12, 14, 4), J('/60', 13, 16, 5)];
+    expect(partyTable(jobs)).toEqual(jobs);
+  });
+});

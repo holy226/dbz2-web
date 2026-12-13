@@ -431,7 +431,7 @@ async function main() {
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지', '새 판 확인 (새로고침)',
-      ], { cancel: true, note: `판 ${__BUILD_TIME__}` });
+      ], { cancel: true, note: `판 ${__BUILD_TIME__} · ${audio.latencyText()}` });
       const k = CLOUD_URL ? 1 : 0; // 저장 서버 칸이 있으면 뒤 칸이 하나씩 밀린다
       if (c === 1) { if (!(await saveMenu())) continue; }
       else if (c === 2) { if (!(await loadMenu())) continue; }
