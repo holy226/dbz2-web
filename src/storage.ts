@@ -84,7 +84,7 @@ export class Store {
   async getCloudKey(): Promise<string | null> { return (await this.get<string>('cloud-key')) ?? null; }
   putCloudKey(k: string): Promise<void> { return this.put('cloud-key', k); }
 
-  /** 다듬은 대사 파일(text.tsv). 사용자 기기에만 둔다. */
+  /** 다듬은 대사 파일(text.tsv). 이 기기와 사용자 본인의 저장 서버에만 둔다. */
   async getTsv(): Promise<string | null> { return (await this.get<string>('tsv')) ?? null; }
   putTsv(t: string): Promise<void> { return this.put('tsv', t); }
 }

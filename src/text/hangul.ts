@@ -191,7 +191,14 @@ export class Hangul {
     }
     // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
     this.runs = jobs;
-    const texts = this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text)));
+    const texts = (this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text))))
+      .map((t, k) => {
+        const j = jobs[k];
+        // 웹 추가: 일본어가 남은 줄의 탁점 조각은 「꿈」으로 읽힌다. 바로 아래 칸에 글자가 있는 외톨이 「꿈」은 쓰지 않는다(바탕만 칠함).
+        if (j.text === '꿈' && j.right - j.x === 1 && letters.some((l) => l.y === j.y + 1 && l.x === j.x)) return '';
+        // 웹 추가: 상태창 「레벨 오르기까지 BP……あと 500」의 번역 안 된 「あと」(「크보」로 읽힘).
+        return t.replace(/…크보$/, '…');
+      });
     jobs.forEach((j, k) => {
       if (this.hide?.(j)) return;
       const text = texts[k];

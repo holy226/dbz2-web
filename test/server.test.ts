@@ -63,3 +63,26 @@ describe('저장 서버', () => {
     expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });
 });
+
+describe('대사 파일 보관', () => {
+  it('올린 대사 파일을 그대로 돌려준다', async () => {
+    const env = mkEnv();
+    const body = new TextEncoder().encode('N0\t01\t가\n');
+    expect((await worker.fetch(req('/tsv', { method: 'PUT', body }), env)).status).toBe(200);
+    const r = await worker.fetch(req('/tsv'), env);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe('N0\t01\t가\n');
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
+  });
+
+  it('아직 없으면 404, 키가 없으면 401', async () => {
+    const env = mkEnv();
+    expect((await worker.fetch(req('/tsv'), env)).status).toBe(404);
+    expect((await worker.fetch(req('/tsv', {}, null), env)).status).toBe(401);
+  });
+
+  it('빈 파일은 거절한다', async () => {
+    const env = mkEnv();
+    expect((await worker.fetch(req('/tsv', { method: 'PUT', body: new Uint8Array() }), env)).status).toBe(400);
+  });
+});

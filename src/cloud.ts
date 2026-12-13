@@ -46,7 +46,7 @@ export class CloudSync {
       throw new Error('서버에 닿지 않습니다. 인터넷 연결을 확인해 주세요');
     }
     if (r.status === 401) throw new Error('키가 맞지 않습니다');
-    if (!r.ok) throw new Error(`서버 오류 (${r.status})`);
+    if (!r.ok) throw Object.assign(new Error(`서버 오류 (${r.status})`), { status: r.status });
     return r;
   }
 
@@ -59,6 +59,25 @@ export class CloudSync {
   /** 이력 파일 하나를 받는다. */
   async download(name: string): Promise<Uint8Array> {
     return new Uint8Array(await (await this.get('/backup/' + name)).arrayBuffer());
+  }
+
+  /** 서버에 둔 대사 파일. 아직 없으면 null. */
+  async getTsv(): Promise<string | null> {
+    try {
+      return await (await this.get('/tsv')).text();
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** 대사 파일을 서버에 둔다(한 벌만, 덮어씀). */
+  async putTsv(t: string): Promise<void> {
+    if (!this.url || !this.key) throw new Error('먼저 키를 넣어 주세요');
+    const r = await this.fetchFn(this.url + '/tsv', {
+      method: 'PUT', body: t, headers: { Authorization: 'Bearer ' + this.key, 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+    if (!r.ok) throw new Error(`서버 오류 (${r.status})`);
   }
 
   private async send(): Promise<PushResult> {

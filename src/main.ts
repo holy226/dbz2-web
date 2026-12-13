@@ -276,6 +276,7 @@ async function main() {
       await store.putCloudKey(k);
       cloud.key = k;
       cloudFailed = false;
+      void syncTsv();
       // 게임 안 저장이 없는 새 기기(예: 홈 화면 앱)면 빈 기록을 올리지 않고 서버 기록부터 고르게 한다.
       const has = (await store.getSram(rom.sha1).catch(() => null))?.some((v) => v !== 0);
       if (!has) {
@@ -351,10 +352,27 @@ async function main() {
     loop.draw();
     toast(settings.text === 'hd' ? '글자: 고화질' : '글자: 원본');
   };
+  /** 대사 파일을 서버와 맞춘다. 이 기기에 없으면 서버에서 받고, 있으면 서버에 없을 때 올린다. */
+  const syncTsv = async (upload = false) => {
+    if (!cloud?.key) return;
+    try {
+      const local = await store.getTsv().catch(() => null);
+      if (local && upload) { await cloud.putTsv(local); return; }
+      const remote = await cloud.getTsv();
+      if (!local && remote) {
+        await store.putTsv(remote);
+        textOverlay.setTsv(remote);
+        loop.draw();
+        toast('대사 파일을 서버에서 받았습니다');
+      } else if (local && !remote) {
+        await cloud.putTsv(local);
+      }
+    } catch { /* 오프라인이면 다음에 연다 */ }
+  };
   const addTsv = async () => {
     const f = await pickFile({
       title: '대사 파일 넣기',
-      text: '격신프리저HD 개정판의 text.tsv 또는 HD판 zip을 골라 주세요. 이 기기 안에만 저장됩니다.',
+      text: '격신프리저HD 개정판의 text.tsv 또는 HD판 zip을 골라 주세요. 저장 서버에 연결돼 있으면 서버에도 보관해 다른 기기에서 자동으로 받습니다.',
       accept: '.tsv,.zip,.txt',
       button: '파일 고르기',
     });
@@ -365,6 +383,7 @@ async function main() {
       textOverlay.setTsv(t);
       loop.draw();
       toast('대사 파일을 넣었습니다');
+      void syncTsv(true);
     } catch (e) {
       toast('대사 파일 저장 실패: ' + (e as Error).message, 4000);
     }
@@ -466,6 +485,7 @@ async function main() {
   fontOk = await loadFont('./fonts/Pretendard-Bold.ttf');
   if (!fontOk) toast('글꼴을 불러오지 못했습니다', 3000);
   textOverlay.setTsv(await store.getTsv().catch(() => null));
+  void syncTsv();
   textOverlay.mode = fontOk ? settings.text : 'original';
   applyTextMode(screen, textOverlay.mode);
   loop.overlay = textOverlay;

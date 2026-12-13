@@ -120,3 +120,41 @@ describe('그리기', () => {
     });
   });
 });
+
+describe('상태창 고치기', () => {
+  test('글자 바로 위에 홀로 있는 「꿈」은 남은 탁점이라 쓰지 않는다', () => {
+    const rgb = blankScreen();
+    letter(rgb, 10, 6, '꿈');
+    letter(rgb, 10, 7, '보');
+    letter(rgb, 11, 7, '부');
+    const ctx = fakeCtx();
+    new Hangul().draw(ctx, rgb);
+    const texts = ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+    expect(texts).toEqual(['보부']);
+  });
+
+  test('낱말 속 「꿈」은 그대로 둔다', () => {
+    const rgb = blankScreen();
+    letter(rgb, 10, 16, '꿈');
+    letter(rgb, 11, 16, '은');
+    const ctx = fakeCtx();
+    new Hangul().draw(ctx, rgb);
+    expect(ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1])).toEqual(['꿈은']);
+  });
+
+  test('「레벨 오르기까지 BP……크보500」의 번역 안 된 「크보」(あと)는 지운다', () => {
+    const rgb = blankScreen();
+    letter(rgb, 8, 4, '…');
+    letter(rgb, 9, 4, '…');
+    letter(rgb, 10, 4, '크');
+    letter(rgb, 11, 4, '보');
+    letter(rgb, 12, 4, '5');
+    letter(rgb, 13, 4, '0');
+    letter(rgb, 14, 4, '0');
+    const ctx = fakeCtx();
+    new Hangul().draw(ctx, rgb);
+    const texts = ctx.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+    expect(texts.join('|')).not.toContain('크보');
+    expect(texts).toContain('500');
+  });
+});

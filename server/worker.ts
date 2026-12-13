@@ -73,6 +73,19 @@ export default {
       if (!o) return text('not found', 404);
       return new Response(await o.arrayBuffer(), { headers: { ...h, 'Content-Type': 'application/zip' } });
     }
+    // 대사 파일(text.tsv). 기기마다 따로 넣지 않게 한 벌만 보관한다(비공개 자료라 키가 있어야 받는다).
+    if (path === '/tsv' && req.method === 'PUT') {
+      const body = new Uint8Array(await req.arrayBuffer());
+      if (body.length === 0) return text('empty', 400);
+      if (body.length > MAX) return text('too large', 413);
+      await env.SAVES.put('tsv.txt', body);
+      return json({ size: body.length });
+    }
+    if (path === '/tsv' && req.method === 'GET') {
+      const o = await env.SAVES.get('tsv.txt');
+      if (!o) return text('not found', 404);
+      return new Response(await o.arrayBuffer(), { headers: { ...h, 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
     return text('not found', 404);
   },
 };

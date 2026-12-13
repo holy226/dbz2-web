@@ -92,3 +92,21 @@ describe('CloudSync 서버에서 받기', () => {
     await expect(c.list()).rejects.toThrow('키가 맞지 않습니다');
   });
 });
+
+describe('CloudSync 대사 파일', () => {
+  it('대사 파일을 올리고 받는다', async () => {
+    let stored: string | null = null;
+    const calls: { url: string; init: RequestInit }[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      calls.push({ url, init });
+      if (init.method === 'PUT') { stored = await new Response(init.body).text(); return new Response('{}'); }
+      return stored === null ? new Response('nf', { status: 404 }) : new Response(stored);
+    }) as unknown as typeof fetch;
+    const c = new CloudSync('https://s.example', 'k1', async () => new Uint8Array(), f);
+    expect(await c.getTsv()).toBeNull();
+    await c.putTsv('N0\t01\t가\n');
+    expect(await c.getTsv()).toBe('N0\t01\t가\n');
+    expect(calls[1].url).toBe('https://s.example/tsv');
+    expect((calls[1].init.headers as Record<string, string>).Authorization).toBe('Bearer k1');
+  });
+});
