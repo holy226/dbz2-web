@@ -50,29 +50,66 @@ describe('동료 목록 표', () => {
   });
 });
 
-import { skillTable } from '../../src/text/status';
+import { battleTable, skillTable } from '../../src/text/status';
 
 describe('필살기 창', () => {
+  // 실제 전투 화면(천진반)의 글자 위치
   const rows = [
-    J('필살기', 11, 17, 2), J('소모BE', 25, 29, 2),
-    J('에너지파', 10, 18, 4), J('10', 27, 29, 4),
-    J('사신권', 12, 18, 8), J('80', 27, 29, 8),
-    J('사신권・기공포', 11, 22, 10), J('180', 26, 29, 10),
-    J('BE', 5, 7, 10), J('태양권', 10, 16, 12), J('30', 27, 29, 12), J('60', 5, 7, 11),
+    J('필살기', 11, 17, 4), J('소모BE', 25, 29, 4),
+    J('에네르기파', 10, 18, 6), J('10', 27, 29, 6),
+    J('4신권', 10, 15, 10), J('80', 27, 29, 10),
+    J('BE', 5, 7, 12), J('4신권', 10, 15, 12), J('기공포', 16, 20, 12), J('180', 26, 29, 12),
+    J('60', 5, 7, 13), J('태양권', 10, 16, 14), J('30', 27, 29, 14),
   ];
-  test('기술 이름은 같은 칸에서 시작하고, 표 글자 크기는 하나로', () => {
+  test('기술 이름은 가운데 맞춤 없이 왼쪽에서 시작한다', () => {
     const out = skillTable(rows);
-    const names = out.filter((j) => j.y > 2 && j.x > 8 && !/^\d+$/.test(j.text));
-    expect(new Set(names.map((j) => j.x))).toEqual(new Set([10]));
-    expect(new Set(out.filter((j) => j.x > 8).map((j) => j.size))).toEqual(new Set([33]));
+    const n = out.find((j) => j.y === 10 && j.text === '4신권')!;
+    expect([n.x, n.align]).toEqual([10, 'left']);
+  });
+  test('한 줄에 둘로 나뉜 이름(사신권・기공포)은 하나로 합쳐 겹치지 않는다', () => {
+    const row = skillTable(rows).filter((j) => j.y === 12 && j.x > 8 && !/^\d+$/.test(j.text));
+    expect(row.map((j) => [j.text, j.x, j.right, j.refill])).toEqual([['4신권・기공포', 10, 20, true]]);
+  });
+  test('표 글자 크기는 하나로', () => {
+    expect(new Set(skillTable(rows).filter((j) => j.x > 8).map((j) => j.size))).toEqual(new Set([33]));
   });
   test('얼굴 아래 BE 숫자는 건드리지 않는다', () => {
     const out = skillTable(rows);
-    expect(out.find((j) => j.text === 'BE')).toEqual(rows[8]);
-    expect(out.find((j) => j.text === '60' && j.x === 5)).toEqual(rows[11]);
+    expect(out.find((j) => j.text === 'BE')).toEqual(rows[6]);
+    expect(out.find((j) => j.text === '60' && j.x === 5)).toEqual(rows[10]);
   });
   test('소모BE 제목이 없으면 그대로', () => {
     const jobs = [J('사신권', 12, 18, 8)];
     expect(skillTable(jobs)).toEqual(jobs);
+  });
+});
+
+describe('전투 준비 화면 표', () => {
+  const rows = [
+    J('크리린', 6, 11, 3), J('야무치', 14, 19, 3), J('천진반', 22, 28, 3),
+    J('HP', 3, 5, 4), J('57', 8, 10, 4), J('65', 16, 18, 4), J('75', 24, 26, 4),
+    J('/80', 9, 12, 5), J('/65', 17, 20, 5), J('/75', 25, 28, 5),
+    J('BP', 3, 5, 7), J('2000', 8, 12, 7), J('1800', 16, 20, 7), J('2300', 24, 28, 7),
+    J('BE', 3, 5, 9), J('55', 8, 10, 9), J('50', 16, 18, 9), J('60', 24, 26, 9),
+    J('/80', 9, 12, 10), J('/50', 17, 20, 10), J('/60', 25, 28, 10),
+    J('전투', 4, 7, 22),
+  ];
+  test('현재/최대를 한 줄로 합쳐 이름 가운데에 맞춘다', () => {
+    const out = battleTable(rows);
+    const at = (y: number) => out.filter((j) => j.y === y && j.x > 5).map((j) => [j.text, (j.x + j.right) / 2, !!j.center]);
+    expect(at(4)).toEqual([['57/80', 8.5, true], ['65/65', 16.5, true], ['75/75', 25, true]]);
+    expect(at(5)).toEqual([]);
+    expect(at(7).map((r) => r[1])).toEqual([8.5, 16.5, 25]);
+    expect(at(9).map((r) => r[0])).toEqual(['55/80', '50/50', '60/60']);
+    expect(at(10)).toEqual([]);
+  });
+  test('표 글자 크기는 하나로, 표 밖 메뉴는 그대로', () => {
+    const out = battleTable(rows);
+    expect(new Set(out.filter((j) => j.y < 12).map((j) => j.size))).toEqual(new Set([34]));
+    expect(out.find((j) => j.text === '전투')).toEqual(rows[rows.length - 1]);
+  });
+  test('세로 HP·BP·BE 줄 머리가 없으면 그대로', () => {
+    const jobs = [J('57', 8, 10, 4), J('/80', 9, 12, 5)];
+    expect(battleTable(jobs)).toEqual(jobs);
   });
 });

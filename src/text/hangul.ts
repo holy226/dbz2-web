@@ -3,7 +3,7 @@
 import { CODES, PAIR, SINGLE } from './hangul-tables';
 import { css, fitWidth, fixRom, josa, line, width } from './pret';
 import type { Rewriter, Run } from './rewrite';
-import { partyTable, skillTable, statusLeaders, type Job } from './status';
+import { battleTable, partyTable, skillTable, statusLeaders, type Job } from './status';
 
 export interface Tile { id: number; ink: number; paper: number }
 
@@ -170,7 +170,7 @@ export class Hangul {
       if (i - n === 2 && letters[n].letter + letters[n + 1].letter === '암호'
         && letters.every((l, k) => k === n || k === n + 1 || l.y !== y) && x >= 2 && right <= 30) {
         ctx.fillRect((x - 2) * 32, top, (right - x + 4) * 32, tall);
-        jobs.push({ text: '무도회 암호', x: x - 2, y, right: right + 2, mid: top + tall * 0.5, ink: g.ink, center: true });
+        jobs.push({ text: '무도회 암호', x: x - 2, y, right: right + 2, mid: top + tall * 0.5, ink: g.ink, paper, center: true });
         n = i;
         continue;
       }
@@ -190,16 +190,16 @@ export class Hangul {
         const tail = y < 14 ? /^(.*[가-힣])(\d{2,})$/.exec(s) : null;
         if (tail) {
           const cut = right - tail[2].length;
-          jobs.push({ text: tail[1], x, y, right: cut, mid, ink: g.ink });
-          jobs.push({ text: tail[2], x: cut, y, right, mid, ink: g.ink });
+          jobs.push({ text: tail[1], x, y, right: cut, mid, ink: g.ink, paper });
+          jobs.push({ text: tail[2], x: cut, y, right, mid, ink: g.ink, paper });
         } else {
-          jobs.push({ text: s, x, y, right, mid, ink: g.ink });
+          jobs.push({ text: s, x, y, right, mid, ink: g.ink, paper });
         }
       }
       n = i;
     }
     // 웹 추가: 대사 파일이 있으면 원문 줄을 다듬은 문장으로, 없으면 이름·조사만 고친다.
-    jobs = skillTable(partyTable(statusLeaders(jobs)));
+    jobs = battleTable(skillTable(partyTable(statusLeaders(jobs))));
     this.runs = jobs;
     const texts = (this.rewriter ? this.rewriter.lines(jobs) : jobs.map((j) => josa(fixRom(j.text))))
       .map((t, k) => {
@@ -214,10 +214,15 @@ export class Hangul {
       const text = texts[k];
       const size = j.size ?? (j.y < 12 ? 33 : 38);
       const room = Math.fround((j.right - j.x) * 32 - 2);
+      if (j.refill && j.paper !== undefined) {
+        ctx.fillStyle = css(j.paper);
+        ctx.fillRect(j.x * 32, j.y * 32, (j.right - j.x) * 32, 32);
+      }
       if (j.lead) return leader(ctx, j.lead.label, j.lead.value, css(j.ink), j.x * 32, j.mid, size, room);
       let left = j.x * 32;
       // 숫자 칸은 오른쪽 맞춤. 웹: 원문 기준으로 본다(계왕권3배 → 3배 계왕권처럼 고쳐서 숫자로 시작해도 이름이다).
-      if (j.center) left += Math.max(0, (room - fitWidth(text, size)) / 2);
+      if (j.align === 'left') { /* 왼쪽 그대로 */ }
+      else if (j.center) left += Math.max(0, (room - fitWidth(text, size)) / 2);
       else if (j.text.length > 0 && j.text[0] >= '0' && j.text[0] <= '9') left += Math.max(0, room - width(text, size) - 1);
       // 웹 추가: 「필살기」처럼 글자가 아닌 그림 사이에 낀 위쪽 제목은 가운데에 둔다.
       else if (j.y < 14 && j.x > 0 && j.right < 32 && match(rgb, 2048 * j.y + 8 * (j.x - 1)).id === 0
