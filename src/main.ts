@@ -13,6 +13,7 @@ import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
 import { SramKeeper, sramIn } from './sram';
 import { CLOUD_URL, CloudSync } from './cloud';
+import { watchUpdate } from './update';
 import { backupName, collectBackup, packBackup, restoreBackup, unpackBackup, type BackupData } from './backup';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
@@ -42,7 +43,17 @@ async function ensureRom(store: Store, input: Input, message?: string) {
 }
 
 declare const __BUILD_TIME__: string;
-let tilesPatched = false;
+let started = false; // 게임이 돌기 시작했는가
+let updateReady = false; // 새 판을 받아 두었는가
+
+/** 새 판이 들어오면: 게임 전이면 바로 다시 열고, 게임 중이면 다음 메뉴·복귀 때 자동 저장 뒤 다시 연다. */
+if ('serviceWorker' in navigator) {
+  watchUpdate(navigator.serviceWorker, () => {
+    if (!started) return location.reload();
+    updateReady = true;
+    toast('새 판을 받았습니다. 메뉴를 열면 저장하고 바꿉니다', 4000);
+  });
+}
 
 async function main() {
   const store = await Store.open();
@@ -64,9 +75,7 @@ async function main() {
   const rom = (await store.getRom()) ?? (await ensureRom(store, input));
   let core: Core;
   try {
-    const patched = patchTiles(rom.bytes);
-    tilesPatched = patched.some((v, i) => v !== rom.bytes[i]);
-    core = await createCore(patched);
+    core = await createCore(patchTiles(rom.bytes));
   } catch (e) {
     await ensureRom(store, input, (e as Error).message);
     return location.reload();
@@ -403,6 +412,7 @@ async function main() {
 
   const menu = async () => {
     if (inMenu) return;
+    if (updateReady) return applyUpdate();
     inMenu = true;
     loop.stop();
     try {
@@ -421,7 +431,7 @@ async function main() {
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지',
-      ], { cancel: true, note: `빌드 ${__BUILD_TIME__} · 「위기!」 ${tilesPatched ? '적용됨' : '미적용(ROM 다름)'}` });
+      ], { cancel: true, note: `판 ${__BUILD_TIME__}` });
       const k = CLOUD_URL ? 1 : 0; // 저장 서버 칸이 있으면 뒤 칸이 하나씩 밀린다
       if (c === 1) { if (!(await saveMenu())) continue; }
       else if (c === 2) { if (!(await loadMenu())) continue; }
@@ -491,6 +501,17 @@ async function main() {
   loop.overlay = textOverlay;
 
   let savedOnHide = false;
+  let applying = false;
+  const applyUpdate = async () => {
+    if (applying) return;
+    applying = true;
+    loop.stop();
+    toast('새 판으로 바꿉니다…', 3000);
+    await keepSram();
+    await saveTo('auto');
+    savedOnHide = true; // 다시 열 때 자동 저장을 덮어쓰지 않게
+    location.reload();
+  };
   const hide = () => {
     loop.stop();
     if (savedOnHide) return; // 메뉴가 열려 있어도 저장, 두 번은 안 함
@@ -499,6 +520,8 @@ async function main() {
     void saveTo('auto');
   };
   const show = () => {
+    if (updateReady) return void applyUpdate();
+    void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
     savedOnHide = false;
     if (!inMenu && !document.hidden) loop.start();
   };
@@ -506,6 +529,7 @@ async function main() {
   window.addEventListener('pagehide', hide);
   window.addEventListener('pageshow', (e) => { if (e.persisted) show(); });
 
+  started = true;
   loop.draw();
   loop.start();
 }
