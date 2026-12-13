@@ -13,7 +13,7 @@ import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
 import { SramKeeper, sramIn } from './sram';
 import { CLOUD_URL, CloudSync } from './cloud';
-import { watchUpdate } from './update';
+import { checkUpdate, watchUpdate } from './update';
 import { backupName, collectBackup, packBackup, restoreBackup, unpackBackup, type BackupData } from './backup';
 
 const VPAD_LABEL = { auto: '자동', on: '항상', off: '끄기' } as const;
@@ -430,7 +430,7 @@ async function main() {
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
-        '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지',
+        '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지', '새 판 확인 (새로고침)',
       ], { cancel: true, note: `판 ${__BUILD_TIME__}` });
       const k = CLOUD_URL ? 1 : 0; // 저장 서버 칸이 있으면 뒤 칸이 하나씩 밀린다
       if (c === 1) { if (!(await saveMenu())) continue; }
@@ -451,6 +451,9 @@ async function main() {
         await saveTo('auto');
         location.href = './pad.html';
         return;
+      } else if (c === 12 + k) {
+        if (await refreshApp()) return;
+        continue;
       }
       break;
     }
@@ -501,6 +504,17 @@ async function main() {
   loop.overlay = textOverlay;
 
   let savedOnHide = false;
+  /** 메뉴의 「새 판 확인」: 새 판이 있으면 저장하고 바꾸고, 없으면 알린다. */
+  const refreshApp = async () => {
+    const reg = await navigator.serviceWorker?.getRegistration().catch(() => undefined);
+    if (!reg) { await applyUpdate(); return true; }
+    toast('새 판을 찾는 중…', 3000);
+    let r: 'ready' | 'none';
+    try { r = await checkUpdate(reg, navigator.serviceWorker); } catch { toast('서버에 닿지 않습니다', 3000); return false; }
+    if (r === 'none') { toast(`이미 최신 판입니다 (${__BUILD_TIME__})`, 3000); return false; }
+    await applyUpdate();
+    return true;
+  };
   let applying = false;
   const applyUpdate = async () => {
     if (applying) return;

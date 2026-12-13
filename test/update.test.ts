@@ -31,3 +31,21 @@ describe('새 판 알림', () => {
     expect(n).toBe(1);
   });
 });
+
+import { checkUpdate } from '../src/update';
+
+describe('새 판 확인', () => {
+  test('받을 판이 없으면 none', async () => {
+    const reg = { update: async () => {}, installing: null, waiting: null };
+    expect(await checkUpdate(reg, fakeSw({}), 50)).toBe('none');
+  });
+  test('받는 중이면 교체를 기다렸다가 ready', async () => {
+    const sw = fakeSw({});
+    const reg = { update: async () => { setTimeout(() => sw.dispatchEvent(new Event('controllerchange')), 10); }, installing: {}, waiting: null };
+    expect(await checkUpdate(reg, sw, 500)).toBe('ready');
+  });
+  test('교체가 너무 오래 걸리면 ready로 보고 다시 연다', async () => {
+    const reg = { update: async () => {}, installing: {}, waiting: null };
+    expect(await checkUpdate(reg, fakeSw({}), 30)).toBe('ready');
+  });
+});

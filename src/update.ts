@@ -10,3 +10,17 @@ export function watchUpdate(sw: SwLike, onReady: () => void): void {
     onReady();
   });
 }
+
+type RegLike = { update(): Promise<unknown>; installing: object | null; waiting: object | null };
+
+/** 서버에 새 판이 있는지 묻는다. 있으면 교체(최대 wait ms)를 기다린 뒤 'ready'. */
+export async function checkUpdate(reg: RegLike, sw: SwLike, wait = 10000): Promise<'ready' | 'none'> {
+  const changed = new Promise<void>((res) => {
+    sw.addEventListener('controllerchange', () => res(), { once: true });
+    setTimeout(res, wait);
+  });
+  await reg.update();
+  if (!reg.installing && !reg.waiting) return 'none';
+  await changed;
+  return 'ready';
+}
