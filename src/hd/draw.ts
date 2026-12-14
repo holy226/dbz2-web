@@ -188,19 +188,26 @@ export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[]): void {
   }
 }
 
-/** 캐릭터 아래 한자 표식(128×68 판). */
-export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; y: number; kanji: number }[]): void {
+/** 캐릭터 아래 한자 표식(128×64 판). 원작 색: 보라 바탕, 크림 칸에 검은 한자, 양옆 연어색 꺾쇠. */
+export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; y: number; kanji: number }[], rgb?: Int32Array): void {
   for (const s of list) {
     g.save();
     g.translate(s.x * 4, s.y * 4);
-    g.fillStyle = C(594722);
-    g.fillRect(0, 0, 128, 68);
-    const pts = [12, 3, 116, 3, 122, 9, 122, 55, 116, 61, 12, 61, 6, 55, 6, 9];
-    poly(g, grad(g, 0, 0, 128, 64, C(1655396), NIGHT, 52), pts);
-    path(g, pts); g.closePath(); g.lineWidth = 2.5; g.strokeStyle = GOLD; g.stroke();
-    stroke(g, BLUE, 2, [14, 32, 30, 32]);
-    stroke(g, BLUE, 2, [98, 32, 114, 32]);
-    type(g, KANJI[s.kanji], 64, 32, 45, 44, CREAM, GOLD);
+    const bg = rgb ? rgb[s.y * 256 + s.x] : 0x7527fe;
+    g.fillStyle = `rgb(${(bg >> 16) & 255},${(bg >> 8) & 255},${bg & 255})`;
+    g.fillRect(0, 0, 128, 64);
+    rounded(g, 33, 1, 62, 62, 4); g.fillStyle = grad(g, 33, 1, 62, 62, '#fde9c6', O_CREAM, 90); g.fill();
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    for (const side of [1, -1]) {
+      g.save();
+      if (side < 0) { g.translate(128, 0); g.scale(-1, 1); }
+      // 검은 그림자 꺾쇠(안쪽 아래로 한 점 어긋나게) 위에 연어색 꺾쇠
+      stroke(g, O_INK, 6, [31, 15, 15, 15, 15, 55, 31, 55]);
+      stroke(g, O_SALMON, 6, [29, 11, 11, 11, 11, 51, 29, 51]);
+      g.restore();
+    }
+    type(g, KANJI[s.kanji], 64, 32, 48, 48, '#2a120a', O_INK);
     g.restore();
   }
 }
