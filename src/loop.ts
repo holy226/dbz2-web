@@ -13,6 +13,16 @@ export function stepsDue(accMs: number, frameMs: number, maxSteps: number): { st
   return { steps, rest: accMs - steps * frameMs };
 }
 
+/**
+ * NES 화면 맨 아래 8줄(232~239)은 TV에선 가려지는 곳이라 지도 스크롤 중 찌꺼기 무늬가 보인다.
+ * 바로 위 8줄(224~231)이 한 색이면 그 색으로 덮는다. 그림이 이어지는 화면은 건드리지 않는다.
+ */
+export function hideBottomJunk(rgb: Int32Array): void {
+  const c = rgb[224 * 256];
+  for (let i = 224 * 256 + 1; i < 232 * 256; i++) if (rgb[i] !== c) return;
+  rgb.fill(c, 232 * 256, 240 * 256);
+}
+
 export function toRGBA(rgb: Int32Array, out: Uint8ClampedArray): void {
   for (let i = 0, j = 0; i < rgb.length; i++, j += 4) {
     const v = rgb[i];
@@ -107,6 +117,7 @@ export class Loop {
 
   /** 멈춘 상태에서 현재 화면만 다시 그린다. */
   draw(): void {
+    hideBottomJunk(this.core.rgb);
     toRGBA(this.core.rgb, this.img.data);
     this.offCtx.putImageData(this.img, 0, 0);
     this.ctx.imageSmoothingEnabled = false;

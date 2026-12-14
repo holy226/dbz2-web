@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Loop, stepsDue, toRGBA } from '../src/loop';
+import { Loop, stepsDue, toRGBA, hideBottomJunk } from '../src/loop';
 import type { Core } from '../src/core';
 import type { Input } from '../src/input';
 import type { Audio } from '../src/audio';
@@ -34,6 +34,22 @@ describe('실행 루프', () => {
 
   it('오래 멈췄다 돌아오면 4스텝만, 나머지 버림', () => {
     expect(stepsDue(60000, 16.639, 4)).toEqual({ steps: 4, rest: 0 });
+  });
+
+  it('맨 아래 8줄: 바로 위 8줄이 한 색이면 그 색으로 덮는다(지도 스크롤 찌꺼기)', () => {
+    const rgb = new Int32Array(61440).fill(0x123456);
+    rgb.fill(0, 224 * 256, 232 * 256);
+    for (let i = 232 * 256; i < 240 * 256; i++) rgb[i] = i % 7;
+    hideBottomJunk(rgb);
+    expect(rgb.subarray(232 * 256).every((v) => v === 0)).toBe(true);
+  });
+
+  it('맨 아래 8줄: 바로 위에 그림이 있으면 그대로 둔다', () => {
+    const rgb = new Int32Array(61440);
+    for (let i = 0; i < 61440; i++) rgb[i] = i % 5;
+    const before = rgb.slice();
+    hideBottomJunk(rgb);
+    expect(rgb).toEqual(before);
   });
 
   it('toRGBA', () => {
