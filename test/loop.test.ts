@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Loop, stepsDue, toRGBA, hideBottomJunk } from '../src/loop';
+import { Loop, stepsDue, toRGBA, hideEdges } from '../src/loop';
 import type { Core } from '../src/core';
 import type { Input } from '../src/input';
 import type { Audio } from '../src/audio';
@@ -40,16 +40,24 @@ describe('실행 루프', () => {
     const rgb = new Int32Array(61440).fill(0x123456);
     rgb.fill(0, 224 * 256, 232 * 256);
     for (let i = 232 * 256; i < 240 * 256; i++) rgb[i] = i % 7;
-    hideBottomJunk(rgb);
+    hideEdges(rgb);
     expect(rgb.subarray(232 * 256).every((v) => v === 0)).toBe(true);
   });
 
-  it('맨 아래 8줄: 바로 위에 그림이 있으면 그대로 둔다', () => {
+  it('맨 위·아래 8줄: 옆에 그림이 차 있으면(지도 화면) 검게 가린다. TV에서 잘려 안 보이던 자리', () => {
     const rgb = new Int32Array(61440);
-    for (let i = 0; i < 61440; i++) rgb[i] = i % 5;
-    const before = rgb.slice();
-    hideBottomJunk(rgb);
-    expect(rgb).toEqual(before);
+    for (let i = 0; i < 61440; i++) rgb[i] = 0x100 + (i % 5);
+    hideEdges(rgb);
+    expect(rgb.subarray(0, 8 * 256).every((v) => v === 0)).toBe(true);
+    expect(rgb.subarray(232 * 256).every((v) => v === 0)).toBe(true);
+    expect(rgb.subarray(8 * 256, 232 * 256).every((v) => v !== 0)).toBe(true);
+  });
+
+  it('맨 위 8줄: 바로 아래 8줄이 한 색이면 그 색으로 덮는다(전투 화면 보라 바탕 유지)', () => {
+    const rgb = new Int32Array(61440).fill(0x7527fe);
+    rgb[3 * 256 + 10] = 1;
+    hideEdges(rgb);
+    expect(rgb.subarray(0, 8 * 256).every((v) => v === 0x7527fe)).toBe(true);
   });
 
   it('toRGBA', () => {
