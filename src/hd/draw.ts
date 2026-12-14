@@ -203,7 +203,7 @@ export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; y: n
     path(g, pts); g.closePath(); g.lineWidth = 2.5; g.strokeStyle = O_SALMON; g.stroke();
     stroke(g, O_SALMON, 2, [14, 32, 30, 32]);
     stroke(g, O_SALMON, 2, [98, 32, 114, 32]);
-    type(g, KANJI[s.kanji], 64, 32, 45, 44, '#2a120a', O_INK);
+    type(g, (KANJI + '助')[s.kanji], 64, 32, 45, 44, '#2a120a', O_INK);
     g.restore();
   }
 }

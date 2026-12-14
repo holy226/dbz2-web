@@ -29,7 +29,8 @@ const mask = new Uint8Array(192);
 for (let i = 0; i < 1536; i++) if (!inFace(i)) mask[i >> 3] |= 1 << (i & 7);
 const frameVals = card(0, 0, 0).filter((_, i) => !inFace(i));
 const halves = faces.slice(8, 13).map((f) => fnv(f.filter((_, i) => (i & 15) >= 8)));
-const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234, halves, marks: [1, 2, 3] };
+const helpFace = Array.from({ length: 256 }, (_, i) => (i === 0 ? 1 : rnd(2)));
+const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234, halves, marks: [1, 2, 3], help: fnv(helpFace) };
 
 function paint(rgb: Int32Array, x: number, y: number, g: number[]) {
   g.forEach((v, i) => { rgb[(y + (i >> 5)) * 256 + x + (i & 31)] = COLORS[v]; });
@@ -109,6 +110,12 @@ describe('캐릭터 아래 한자 표식', () => {
       rgb[210 * 256 + x + 3] = rgb[210 * 256 + x + 28] = COLORS[2];
     }
     expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 16, y: 208, kanji: 0 }, { x: 208, y: 208, kanji: 3 }]);
+  });
+  test('아이템 카드 얼굴 아래 「助」 표식(카드 메뉴 x=32, y=48)을 5번으로 읽는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[0]);
+    helpFace.forEach((v, i) => { rgb[(48 + (i >> 4)) * 256 + 40 + (i & 15)] = COLORS[v]; });
+    rgb[50 * 256 + 35] = rgb[50 * 256 + 60] = COLORS[2];
+    expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 32, y: 48, kanji: 5 }]);
   });
   test('상태창 얼굴 아래(x=32, y=144) 표식도 찾는다', () => {
     const rgb = new Int32Array(61440).fill(COLORS[0]);

@@ -14,6 +14,8 @@ export interface Tables {
   halves: number[];
   /** 중력 수련 특수 카드 가운데(16~31줄, 16~23칸) 검은 점 해시: 0 중, 1 悟, 2 惑. */
   marks: number[];
+  /** 아이템 카드 얼굴 아래 「助」 표식 16×16(2색) 해시. 웹 추가: HD판은 이 표식을 바꾸지 않는다. */
+  help: number;
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -27,6 +29,7 @@ export const TABLES: Tables = {
   back: 0xa0db0054,
   halves: [0xc3b19717, 0xb735a6f0, 0x49d901c9, 0x73a69370, 0x01b15dfe],
   marks: [3114750989, 2783395307, 234835509],
+  help: 0xc55e14c3,
 };
 
 /** 특수 카드 가운데 글자(HD판 Cards.Stack). */
@@ -185,7 +188,7 @@ export class CardScanner {
     return k >= 0 ? { id: (top * 5 + k) * 8 + low, mark: -1 } : null;
   }
 
-  /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀. */
+  /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀, 5 = 助(아이템). */
   schools(rgb: Int32Array): { x: number; y: number; kanji: number }[] {
     const out: { x: number; y: number; kanji: number }[] = [];
     for (let y = 0; y <= 224; y += 8) {
@@ -195,7 +198,8 @@ export class CardScanner {
         const paper = rgb[p + 1028];
         if (ink === paper || rgb[p + 515] !== rgb[p + 540] || rgb[p + 515] === ink) continue;
         this.pal = [paper, ink, 0, 0];
-        const k = this.face(rgb, p + 8, 8, 5, 2);
+        let k = this.face(rgb, p + 8, 8, 5, 2);
+        if (k < 0 && this.hashBox(rgb, p + 8, 16, 16, 2) === this.t.help) k = 5;
         if (k >= 0) out.push({ x, y, kanji: k });
       }
     }
