@@ -134,7 +134,7 @@ async function main() {
   setInterval(() => void keepSram(), 2000);
   if (auto.ok) {
     const c = await choose(input, '격신 프리저 2', ['이어하기', '처음부터'],
-      { note: `마지막 자동 저장: ${new Date(auto.state.created).toLocaleString('ko-KR')}` });
+      { note: `마지막 자동 저장: ${new Date(auto.state.created).toLocaleString('ko-KR')}`, close: false });
     if (c === 0) {
       try { core.load(auto.state.data); sram.restore(); } catch (e) { toast((e as Error).message + ' — 처음부터 시작합니다', 4000); }
     }
@@ -463,7 +463,10 @@ async function main() {
   const vpad = new VirtualPad(document.getElementById('vpad')!, input);
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
   let padConnected = (navigator.getGamepads?.() ?? []).some((p) => p?.connected);
-  const refreshVpad = () => { vpad.visible = shouldShow(settings.vpad, touch, padConnected); };
+  const refreshVpad = () => {
+    vpad.visible = shouldShow(settings.vpad, touch, padConnected);
+    document.body.classList.toggle('pad-on', padConnected);
+  };
   refreshVpad();
   const loop = new Loop(core, input, audio, screen, {
     onHotkey(h: Hotkey) {

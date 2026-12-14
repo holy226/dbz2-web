@@ -71,7 +71,13 @@ describe('캐릭터 아래 한자 표식', () => {
       faces[8 + k].forEach((v, i) => { rgb[(208 + (i >> 4)) * 256 + x + 8 + (i & 15)] = COLORS[v]; });
       rgb[210 * 256 + x + 3] = rgb[210 * 256 + x + 28] = COLORS[2];
     }
-    expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 16, kanji: 0 }, { x: 208, kanji: 3 }]);
+    expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 16, y: 208, kanji: 0 }, { x: 208, y: 208, kanji: 3 }]);
+  });
+  test('상태창 얼굴 아래(x=32, y=144) 표식도 찾는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[0]);
+    faces[8 + 4].forEach((v, i) => { rgb[(144 + (i >> 4)) * 256 + 40 + (i & 15)] = COLORS[v]; });
+    rgb[146 * 256 + 35] = rgb[146 * 256 + 60] = COLORS[2];
+    expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 32, y: 144, kanji: 4 }]);
   });
 });
 

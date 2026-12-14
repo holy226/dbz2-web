@@ -150,17 +150,19 @@ export class CardScanner {
     return out;
   }
 
-  /** 전투 화면 캐릭터 아래 한자 표식(왼쪽 x=16, 오른쪽 x=208, y=208). 0~4 = 魔必界惑亀. */
-  schools(rgb: Int32Array): { x: number; kanji: number }[] {
-    const out: { x: number; kanji: number }[] = [];
-    for (const x of [16, 208]) {
-      const p = 208 * 256 + x;
-      const ink = rgb[p + 8];
-      const paper = rgb[p + 1028];
-      if (ink === paper || rgb[p + 515] !== rgb[p + 540] || rgb[p + 515] === ink) continue;
-      this.pal = [paper, ink, 0, 0];
-      const k = this.face(rgb, p + 8, 8, 5, 2);
-      if (k >= 0) out.push({ x, kanji: k });
+  /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀. */
+  schools(rgb: Int32Array): { x: number; y: number; kanji: number }[] {
+    const out: { x: number; y: number; kanji: number }[] = [];
+    for (let y = 0; y <= 224; y += 8) {
+      for (let x = 0; x <= 224; x += 8) {
+        const p = y * 256 + x;
+        const ink = rgb[p + 8];
+        const paper = rgb[p + 1028];
+        if (ink === paper || rgb[p + 515] !== rgb[p + 540] || rgb[p + 515] === ink) continue;
+        this.pal = [paper, ink, 0, 0];
+        const k = this.face(rgb, p + 8, 8, 5, 2);
+        if (k >= 0) out.push({ x, y, kanji: k });
+      }
     }
     return out;
   }

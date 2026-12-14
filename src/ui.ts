@@ -24,17 +24,34 @@ function closeOverlay(): void {
   o.replaceChildren();
 }
 
+/** 제목 줄(오른쪽 위 ✕ 닫기 버튼, 스크롤해도 보인다). */
+function head(box: HTMLElement, title: string, onClose: (() => void) | null): void {
+  const row = document.createElement('div');
+  row.className = 'head';
+  const h = document.createElement('h2');
+  h.textContent = title;
+  row.append(h);
+  if (onClose) {
+    const x = document.createElement('button');
+    x.className = 'close';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', '닫기');
+    x.addEventListener('click', onClose);
+    row.append(x);
+  }
+  box.append(row);
+}
+
 /**
  * 선택 상자. 십자키 위/아래로 이동, A(또는 Enter·Z)로 선택, B(또는 X·Esc)로 닫기, 터치로도 선택.
- * 고른 번호를 돌려주고, 닫으면 -1.
+ * 고른 번호를 돌려주고, 닫으면(✕ 포함) -1. close: false면 ✕를 두지 않는다(시작 화면처럼 닫으면 안 되는 곳).
  */
-export function choose(input: Input, title: string, items: string[], opts: { cancel?: boolean; note?: string } = {}): Promise<number> {
+export function choose(input: Input, title: string, items: string[], opts: { cancel?: boolean; note?: string; close?: boolean } = {}): Promise<number> {
   const o = overlay();
   const box = document.createElement('div');
   box.className = 'box';
-  const h = document.createElement('h2');
-  h.textContent = title;
-  box.append(h);
+  let close: (() => void) | null = null;
+  head(box, title, opts.close === false ? null : () => close?.());
   if (opts.note) {
     const p = document.createElement('p');
     p.textContent = opts.note;
@@ -65,6 +82,7 @@ export function choose(input: Input, title: string, items: string[], opts: { can
       resolve(v);
     };
     buttons.forEach((b, i) => b.addEventListener('click', () => done(i)));
+    close = () => done(-1);
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const r = input.poll(navigator.getGamepads?.() ?? []);
@@ -139,8 +157,8 @@ export function pickFile(opts: { title: string; text: string; accept: string; bu
   const o = overlay();
   const box = document.createElement('div');
   box.className = 'box';
-  const h = document.createElement('h2');
-  h.textContent = opts.title;
+  let close: (() => void) | null = null;
+  head(box, opts.title, () => close?.());
   const p = document.createElement('p');
   p.textContent = opts.text;
   const file = document.createElement('input');
@@ -153,7 +171,7 @@ export function pickFile(opts: { title: string; text: string; accept: string; bu
   pick.onclick = () => file.click();
   const cancel = document.createElement('button');
   cancel.textContent = '취소';
-  box.append(h, p, pick, cancel, file);
+  box.append(p, pick, cancel, file);
   o.append(box);
   return new Promise((resolve) => {
     const done = (v: { name: string; bytes: Uint8Array } | null) => {
@@ -164,6 +182,7 @@ export function pickFile(opts: { title: string; text: string; accept: string; bu
     const onKey = (e: KeyboardEvent) => { if (e.code === 'Escape') done(null); };
     window.addEventListener('keydown', onKey);
     cancel.onclick = () => done(null);
+    close = () => done(null);
     file.onchange = async () => {
       const f = file.files?.[0];
       if (!f) return;

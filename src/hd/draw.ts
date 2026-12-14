@@ -186,10 +186,10 @@ export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[]): void {
 }
 
 /** 캐릭터 아래 한자 표식(128×68 판). */
-export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; kanji: number }[]): void {
+export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; y: number; kanji: number }[]): void {
   for (const s of list) {
     g.save();
-    g.translate(s.x * 4, 832);
+    g.translate(s.x * 4, s.y * 4);
     g.fillStyle = C(594722);
     g.fillRect(0, 0, 128, 68);
     const pts = [12, 3, 116, 3, 122, 9, 122, 55, 116, 61, 12, 61, 6, 55, 6, 9];
