@@ -5,7 +5,7 @@ import type { Input } from '../src/input';
 import type { Audio } from '../src/audio';
 import type { TextOverlay } from '../src/text/overlay';
 import { fakeCanvas } from './text/fake-ctx';
-import { trackBase } from '../src/music';
+const trackBase = (k: number) => 1358 + 21 * k;
 
 function rig() {
   let runs = 0;
@@ -53,34 +53,62 @@ describe('실행 루프', () => {
     expect(r.calls.render).toBe(1);
   });
 
-  it('배속 중엔 음악 트랙을 쉬게 하고, 보통 속도로 돌아오면 되돌린다', () => {
-    const r = rig();
-    const ram = r.core.ram;
+  /** 그림자 실행을 흉내 내는 가짜 코어: 상태 = RAM 사본, 그림자 run은 음악 소리(1000) 한 덩이를 낸다. */
+  function tuneRig() {
+    const pushed: Int16Array[] = [];
+    const ram = new Uint8Array(2048);
     for (let k = 0; k < 8; k++) ram[trackBase(k)] = 0xff;
+    ram[47] = 6;
     const b = trackBase(4);
     ram.set([3, 0, 0x10, 0x88, 0, 7, 0, 2], b);
-    const orig = ram.slice(b, b + 21);
-    const L = r.loop as unknown as { frame(n: number): void; last: number };
+    let quiet = false;
+    const core = {
+      fps: 60, sampleRate: 48000, rgb: new Int32Array(61440), ram,
+      onSound: null as null | ((s: Int16Array) => void), onShadowSound: null as null | ((s: Int16Array) => void),
+      run() { if (quiet) core.onShadowSound?.(new Int16Array(4).fill(1000)); else core.onSound?.(new Int16Array(4).fill(10)); },
+      poke(a: number, v: number) { ram[a] = v; },
+      save: () => ram.slice(),
+      shadow(st: Uint8Array, prep?: () => void, after?: () => void, run = true) {
+        const back = ram.slice();
+        ram.set(st); quiet = true;
+        prep?.(); if (run) core.run(); after?.();
+        const out = ram.slice(); ram.set(back); quiet = false;
+        return out;
+      },
+    };
+    const input = { poll: () => ({ buttons: 0, hotkeys: [], changed: null }) } as unknown as Input;
+    const audio = { push: (s: Int16Array) => { pushed.push(s.slice()); } } as unknown as Audio;
+    const loop = new Loop(core as unknown as Core, input, audio, fakeCanvas(), { onHotkey() {}, onPadChange() {}, onAutosave() {} }, () => fakeCanvas());
+    const L = loop as unknown as { frame(n: number): void; last: number };
+    L.last = 0;
+    return { loop, ram, b, pushed, frame: (t: number) => L.frame(t) };
+  }
+
+  it('배속이면 본 코어 음악 트랙을 쉬게 하고, 그림자 음악을 효과음에 섞는다', () => {
+    const r = tuneRig();
     r.loop.speed = 2;
-    L.last = 0; L.frame(20);
-    expect(ram[b + 2] | (ram[b + 3] << 8)).toBe(37989);
-    r.loop.speed = 1;
-    L.frame(40);
-    expect(ram.slice(b, b + 21)).toEqual(orig);
+    r.frame(20);
+    r.frame(40);
+    expect(r.ram[r.b + 2] | (r.ram[r.b + 3] << 8)).toBe(37989);
+    expect(r.pushed.at(-1)![0]).toBe(1010);
   });
 
-  it('저장 직전 releaseMusic()로 쉬던 음악을 되돌린다', () => {
-    const r = rig();
-    const ram = r.core.ram;
-    for (let k = 0; k < 8; k++) ram[trackBase(k)] = 0xff;
-    const b = trackBase(4);
-    ram.set([3, 0, 0x10, 0x88, 0, 7, 0, 2], b);
-    const orig = ram.slice(b, b + 21);
-    const L = r.loop as unknown as { frame(n: number): void; last: number };
+  it('배속 중 저장하면 음악 트랙이 살아 있는 상태로 저장되고, 본 코어는 그대로 쉰다', () => {
+    const r = tuneRig();
+    const orig = r.ram.slice(r.b, r.b + 21);
     r.loop.speed = 2;
-    L.last = 0; L.frame(20);
-    r.loop.releaseMusic();
-    expect(ram.slice(b, b + 21)).toEqual(orig);
+    r.frame(20);
+    const st = r.loop.saveState();
+    expect(st.slice(r.b, r.b + 21)).toEqual(orig);
+    expect(r.ram[r.b + 2] | (r.ram[r.b + 3] << 8)).toBe(37989);
+  });
+
+  it('보통 속도에선 그림자를 쓰지 않는다', () => {
+    const r = tuneRig();
+    const orig = r.ram.slice();
+    r.frame(20);
+    expect(r.ram).toEqual(orig);
+    expect(r.pushed.at(-1)![0]).toBe(10);
   });
 
   it('loop scales frame to 1024x960 without smoothing', () => {

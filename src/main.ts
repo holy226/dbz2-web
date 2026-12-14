@@ -84,8 +84,10 @@ async function main() {
   const settings: Settings = await store.getSettings();
   audio.setMuted(!settings.sound);
 
-  const record = () => (loop.releaseMusic(), {
-    version: STATE_VERSION, coreBuild: CORE_BUILD, romSha1: rom.sha1, patch: '', created: Date.now(), data: core.save(),
+  /** 저장용 상태. 실행 루프가 생기면 배속 음악을 고려한 저장으로 바뀐다. */
+  let snapshot = () => core.save();
+  const record = () => ({
+    version: STATE_VERSION, coreBuild: CORE_BUILD, romSha1: rom.sha1, patch: '', created: Date.now(), data: snapshot(),
   });
   /** 저장. 실패하면 알리고 false. */
   let cloud: CloudSync | null = null; // 아래에서 만든다
@@ -151,7 +153,7 @@ async function main() {
   const loadFrom = async (slot: Slot, done = '불러왔습니다'): Promise<boolean> => {
     try {
       const r = await store.getState(slot, CORE_BUILD, rom.sha1);
-      if (r.ok) { core.load(r.state.data); sram.restore(); textOverlay.reset(); loop.draw(); toast(done); return true; }
+      if (r.ok) { core.load(r.state.data); loop.resetTune(); sram.restore(); textOverlay.reset(); loop.draw(); toast(done); return true; }
       toast(reasonText(r.reason));
     } catch (e) {
       toast('불러오기 실패: ' + (e as Error).message, 4000);
@@ -341,6 +343,7 @@ async function main() {
     if (c !== 0) return false;
     if (!(await saveTo('reset'))) return false;
     core.reset();
+    loop.resetTune();
     textOverlay.reset();
     loop.draw();
     toast('처음으로 돌아갔습니다');
@@ -490,6 +493,7 @@ async function main() {
     } : {}),
   });
   loop.speed = settings.speed;
+  snapshot = () => loop.saveState();
 
   const layerCanvas = document.createElement('canvas');
   layerCanvas.width = 1024;

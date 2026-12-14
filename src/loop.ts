@@ -31,7 +31,7 @@ export interface LoopHooks {
   onTiming?(emuMs: number, textMs: number): void;
 }
 
-import { MusicHold } from './music';
+import { Tune } from './tune';
 
 export const SCALE = 4;
 
@@ -44,8 +44,11 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 
 export class Loop {
   speed: 1 | 2 = 1;
-  /** 배속 중엔 음악을 쉬게 하고 효과음만 낸다. */
-  private music = new MusicHold();
+  /** 배속 중에도 음악은 보통 빠르기로(HD 개정판 Tune). */
+  private tune = new Tune();
+  /** 그림자 코어가 만든 음악 소리. 본 코어 소리에 섞어 낸다. */
+  private music: Int16Array[] = [];
+  private musicLen = 0;
   /** 글자 덧그리기. null이면 NES 화면만. */
   overlay: TextOverlay | null = null;
   private raf = 0;
@@ -75,7 +78,13 @@ export class Loop {
     this.offCtx = this.off.getContext('2d')!;
     this.img = this.offCtx.createImageData(256, 240);
     this.frameMs = 1000 / core.fps;
-    core.onSound = (s) => { if (this.feed) audio.push(s, core.sampleRate); };
+    core.onSound = (s) => { if (this.feed) audio.push(this.mix(s), core.sampleRate); };
+    core.onShadowSound = (s) => {
+      this.music.push(s);
+      this.musicLen += s.length;
+      while (this.musicLen > 4 * s.length && this.music.length > 1) this.musicLen -= this.music.shift()!.length;
+    };
+    this.tune.lag = () => (this.music.length ? this.musicLen / this.music[0].length : 0);
   }
 
   get running(): boolean { return this.raf !== 0; }
@@ -108,11 +117,42 @@ export class Loop {
     if (this.hooks.onTiming) this.textMs += this.clock() - t0;
   }
 
-  private poke = (a: number, v: number) => this.core.poke(a, v);
+  /** 본 코어 한 프레임. 배속이면 음악을 그림자 코어로 넘긴다(HD판 Play.Step). */
+  private runOnce(buttons: number): void {
+    const c = this.core;
+    if (this.speed !== 1 && !this.tune.on && c.ram[47] !== 0) this.tune.start(c);
+    if (this.tune.on) this.tune.before(c, this.speed);
+    c.run(buttons);
+    if (this.tune.on) this.tune.after(c, this.speed);
+  }
 
-  /** 쉬게 한 음악을 되돌린다(보통 속도로 돌아올 때, 저장 직전). 배속 중이면 다음 프레임에 다시 쉰다. */
-  releaseMusic(): void {
-    this.music.release(this.core.ram, this.poke);
+  /** 본 코어 소리(효과음)에 그림자 음악을 더한다. */
+  private mix(s: Int16Array): Int16Array {
+    let i = 0;
+    while (i < s.length && this.music.length) {
+      const m = this.music[0];
+      const n = Math.min(s.length - i, m.length);
+      for (let k = 0; k < n; k++) {
+        const v = s[i + k] + m[k];
+        s[i + k] = v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+      }
+      i += n;
+      if (n === m.length) this.music.shift(); else this.music[0] = m.subarray(n);
+      this.musicLen -= n;
+    }
+    return s;
+  }
+
+  /** 저장할 때: 배속 중이면 음악 트랙을 본 코어에 잠깐 되돌려 놓고 저장한다. */
+  saveState(): Uint8Array {
+    return this.tune.withMusic(this.core, () => this.core.save());
+  }
+
+  /** 다른 상태를 불러왔을 때(불러오기·리셋) 그림자 음악을 버린다. */
+  resetTune(): void {
+    this.tune.reset();
+    this.music = [];
+    this.musicLen = 0;
   }
 
   private frame(now: number): void {
@@ -130,11 +170,9 @@ export class Loop {
     for (let s = 0; s < steps; s++) {
       for (let k = 0; k < this.speed; k++) {
         this.feed = k === 0;
-        this.core.run(r.buttons);
-        if (this.speed !== 1) this.music.hold(this.core.ram, this.poke);
+        this.runOnce(r.buttons);
         this.overlay?.step(this.core.ram);
       }
-      if (this.speed === 1 && this.music.holding) this.releaseMusic();
       this.feed = true;
     }
     if (this.hooks.onTiming) this.emuMs += this.clock() - t0;

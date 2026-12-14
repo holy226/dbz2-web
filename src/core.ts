@@ -26,6 +26,8 @@ export class Core {
   readonly fps: number;
   readonly sampleRate: number;
   onSound?: (interleaved: Int16Array) => void;
+  /** shadow()로 돌린 프레임의 소리(배속 중 음악). */
+  onShadowSound?: (interleaved: Int16Array) => void;
 
   private m: Mod;
   private quiet = false;
@@ -86,6 +88,9 @@ export class Core {
       this.rgb.set(new Int32Array(this.heap, this.m._dbz_frame(), 61440));
       const n = this.m._dbz_audio_frames();
       if (n > 0 && this.onSound) this.onSound(new Int16Array(this.heap, this.m._dbz_audio(), n * 2).slice());
+    } else if (this.onShadowSound) {
+      const n = this.m._dbz_audio_frames();
+      if (n > 0) this.onShadowSound(new Int16Array(this.heap, this.m._dbz_audio(), n * 2).slice());
     }
     this.readRam();
   }
