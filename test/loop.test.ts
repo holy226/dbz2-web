@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Loop, stepsDue, toRGBA, hideEdges } from '../src/loop';
+import { Loop, stepsDue, toRGBA, hideEdges, hideSides } from '../src/loop';
 import type { Core } from '../src/core';
 import type { Input } from '../src/input';
 import type { Audio } from '../src/audio';
@@ -58,6 +58,19 @@ describe('실행 루프', () => {
     rgb[3 * 256 + 10] = 1;
     hideEdges(rgb);
     expect(rgb.subarray(0, 8 * 256).every((v) => v === 0x7527fe)).toBe(true);
+  });
+
+  it('지도 좌우 8칸: 지도 줄(한 색으로 꽉 찬 줄이 나오기 전까지)은 검게, 그 아래 메뉴는 그대로', () => {
+    const rgb = new Int32Array(61440);
+    for (let i = 0; i < 61440; i++) rgb[i] = 0x100 + (i % 5);
+    rgb.fill(0x7527fe, 160 * 256, 161 * 256);
+    for (let x = 0; x < 16; x++) rgb[50 * 256 + x] = 0x5bd; // 바로 안쪽이 한 색이어도 지도 줄이면 검게
+    const menu = rgb.slice(160 * 256);
+    hideSides(rgb);
+    const row = (y: number) => rgb.subarray(y * 256, y * 256 + 256);
+    for (const y of [0, 50, 159]) expect([...row(y).subarray(0, 8), ...row(y).subarray(248)].every((v) => v === 0)).toBe(true);
+    expect(row(50).subarray(8, 248).every((v) => v !== 0)).toBe(true);
+    expect(rgb.slice(160 * 256)).toEqual(menu);
   });
 
   it('toRGBA', () => {

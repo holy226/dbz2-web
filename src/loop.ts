@@ -26,6 +26,22 @@ export function hideEdges(rgb: Int32Array): void {
   band(231, 232);
 }
 
+/** 웹 추가: 지도 화면 좌우 8칸(0~7, 248~255)도 가로 스크롤 찌꺼기가 비친다.
+ *  위에서부터 한 색으로 꽉 찬 줄(아래 메뉴 바탕)이 나오기 전까지를 지도로 보고 그 줄들의 좌우를 검게 덮는다. */
+export function hideSides(rgb: Int32Array): void {
+  let stop = 240;
+  for (let y = 8; y < 240 && stop === 240; y++) {
+    const c = rgb[y * 256];
+    let flat = true;
+    for (let i = y * 256 + 1; i < y * 256 + 256; i++) if (rgb[i] !== c) { flat = false; break; }
+    if (flat) stop = y;
+  }
+  for (let y = 0; y < stop; y++) {
+    rgb.fill(0, y * 256, y * 256 + 8);
+    rgb.fill(0, y * 256 + 248, y * 256 + 256);
+  }
+}
+
 export function toRGBA(rgb: Int32Array, out: Uint8ClampedArray): void {
   for (let i = 0, j = 0; i < rgb.length; i++, j += 4) {
     const v = rgb[i];
@@ -120,6 +136,7 @@ export class Loop {
 
   /** 멈춘 상태에서 현재 화면만 다시 그린다. */
   draw(): void {
+    if (this.core.ram[47] === 6) hideSides(this.core.rgb);
     hideEdges(this.core.rgb);
     toRGBA(this.core.rgb, this.img.data);
     this.offCtx.putImageData(this.img, 0, 0);
