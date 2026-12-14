@@ -31,6 +31,8 @@ export interface LoopHooks {
   onTiming?(emuMs: number, textMs: number): void;
 }
 
+import { MusicHold } from './music';
+
 export const SCALE = 4;
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
@@ -42,6 +44,8 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 
 export class Loop {
   speed: 1 | 2 = 1;
+  /** 배속 중엔 음악을 쉬게 하고 효과음만 낸다. */
+  private music = new MusicHold();
   /** 글자 덧그리기. null이면 NES 화면만. */
   overlay: TextOverlay | null = null;
   private raf = 0;
@@ -104,6 +108,13 @@ export class Loop {
     if (this.hooks.onTiming) this.textMs += this.clock() - t0;
   }
 
+  private poke = (a: number, v: number) => this.core.poke(a, v);
+
+  /** 쉬게 한 음악을 되돌린다(보통 속도로 돌아올 때, 저장 직전). 배속 중이면 다음 프레임에 다시 쉰다. */
+  releaseMusic(): void {
+    this.music.release(this.core.ram, this.poke);
+  }
+
   private frame(now: number): void {
     this.now = now;
     const dt = Math.max(0, now - this.last);
@@ -120,8 +131,10 @@ export class Loop {
       for (let k = 0; k < this.speed; k++) {
         this.feed = k === 0;
         this.core.run(r.buttons);
+        if (this.speed !== 1) this.music.hold(this.core.ram, this.poke);
         this.overlay?.step(this.core.ram);
       }
+      if (this.speed === 1 && this.music.holding) this.releaseMusic();
       this.feed = true;
     }
     if (this.hooks.onTiming) this.emuMs += this.clock() - t0;

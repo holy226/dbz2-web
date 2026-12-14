@@ -84,7 +84,7 @@ async function main() {
   const settings: Settings = await store.getSettings();
   audio.setMuted(!settings.sound);
 
-  const record = () => ({
+  const record = () => (loop.releaseMusic(), {
     version: STATE_VERSION, coreBuild: CORE_BUILD, romSha1: rom.sha1, patch: '', created: Date.now(), data: core.save(),
   });
   /** 저장. 실패하면 알리고 false. */

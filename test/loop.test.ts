@@ -5,11 +5,13 @@ import type { Input } from '../src/input';
 import type { Audio } from '../src/audio';
 import type { TextOverlay } from '../src/text/overlay';
 import { fakeCanvas } from './text/fake-ctx';
+import { trackBase } from '../src/music';
 
 function rig() {
   let runs = 0;
   const core = { fps: 60, sampleRate: 48000, rgb: new Int32Array(61440), ram: new Uint8Array(2048),
-    run: () => { runs++; }, onSound: null } as unknown as Core;
+    run: () => { runs++; }, onSound: null,
+    poke(a: number, v: number) { (this as unknown as { ram: Uint8Array }).ram[a] = v; } } as unknown as Core;
   const input = { poll: () => ({ buttons: 0, hotkeys: [], changed: null }) } as unknown as Input;
   const audio = { push: () => {} } as unknown as Audio;
   const screen = fakeCanvas();
@@ -20,7 +22,7 @@ function rig() {
   const loop = new Loop(core, input, audio, screen,
     { onHotkey() {}, onPadChange() {}, onAutosave() {}, onTiming: (a, b) => { timings.push([a, b]); } }, () => off);
   loop.overlay = overlay;
-  return { loop, screen, off, calls, runs: () => runs, timings };
+  return { loop, core, screen, off, calls, runs: () => runs, timings };
 }
 
 describe('실행 루프', () => {
@@ -49,6 +51,36 @@ describe('실행 루프', () => {
     expect(r.runs()).toBe(4);
     expect(r.calls.step).toBe(4);
     expect(r.calls.render).toBe(1);
+  });
+
+  it('배속 중엔 음악 트랙을 쉬게 하고, 보통 속도로 돌아오면 되돌린다', () => {
+    const r = rig();
+    const ram = r.core.ram;
+    for (let k = 0; k < 8; k++) ram[trackBase(k)] = 0xff;
+    const b = trackBase(4);
+    ram.set([3, 0, 0x10, 0x88, 0, 7, 0, 2], b);
+    const orig = ram.slice(b, b + 21);
+    const L = r.loop as unknown as { frame(n: number): void; last: number };
+    r.loop.speed = 2;
+    L.last = 0; L.frame(20);
+    expect(ram[b + 2] | (ram[b + 3] << 8)).toBe(37989);
+    r.loop.speed = 1;
+    L.frame(40);
+    expect(ram.slice(b, b + 21)).toEqual(orig);
+  });
+
+  it('저장 직전 releaseMusic()로 쉬던 음악을 되돌린다', () => {
+    const r = rig();
+    const ram = r.core.ram;
+    for (let k = 0; k < 8; k++) ram[trackBase(k)] = 0xff;
+    const b = trackBase(4);
+    ram.set([3, 0, 0x10, 0x88, 0, 7, 0, 2], b);
+    const orig = ram.slice(b, b + 21);
+    const L = r.loop as unknown as { frame(n: number): void; last: number };
+    r.loop.speed = 2;
+    L.last = 0; L.frame(20);
+    r.loop.releaseMusic();
+    expect(ram.slice(b, b + 21)).toEqual(orig);
   });
 
   it('loop scales frame to 1024x960 without smoothing', () => {
