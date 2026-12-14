@@ -11,6 +11,8 @@ export interface Env { SAVES: R2Like; SAVE_KEY: string }
 
 const ORIGINS = ['https://holy226.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 const MAX = 2_000_000;
+const MAX_ASSET = 20_000_000;
+const ASSETS = ['awaken.bin'];
 
 function cors(req: Request): Record<string, string> {
   const o = req.headers.get('Origin');
@@ -85,6 +87,23 @@ export default {
       const o = await env.SAVES.get('tsv.txt');
       if (!o) return text('not found', 404);
       return new Response(await o.arrayBuffer(), { headers: { ...h, 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
+    // HD판 자료(각성 영상 등). 대사 파일과 같이 비공개로 한 벌만 보관한다. 정해진 이름만 받는다.
+    if (path.startsWith('/asset/')) {
+      const name = path.slice('/asset/'.length);
+      if (!ASSETS.includes(name)) return text('bad name', 400);
+      if (req.method === 'PUT') {
+        const body = new Uint8Array(await req.arrayBuffer());
+        if (body.length === 0) return text('empty', 400);
+        if (body.length > MAX_ASSET) return text('too large', 413);
+        await env.SAVES.put('assets/' + name, body);
+        return json({ size: body.length });
+      }
+      if (req.method === 'GET') {
+        const o = await env.SAVES.get('assets/' + name);
+        if (!o) return text('not found', 404);
+        return new Response(await o.arrayBuffer(), { headers: { ...h, 'Content-Type': 'application/octet-stream' } });
+      }
     }
     return text('not found', 404);
   },

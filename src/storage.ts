@@ -87,6 +87,10 @@ export class Store {
   /** 다듬은 대사 파일(text.tsv). 이 기기와 사용자 본인의 저장 서버에만 둔다. */
   async getTsv(): Promise<string | null> { return (await this.get<string>('tsv')) ?? null; }
   putTsv(t: string): Promise<void> { return this.put('tsv', t); }
+
+  /** HD판 자료(각성 영상 등). 대사 파일처럼 이 기기와 사용자 본인의 저장 서버에만 둔다. */
+  async getAsset(name: string): Promise<Uint8Array | null> { return (await this.get<Uint8Array>('asset:' + name)) ?? null; }
+  putAsset(name: string, b: Uint8Array): Promise<void> { return this.put('asset:' + name, b); }
 }
 
 export async function requestPersist(): Promise<boolean> {

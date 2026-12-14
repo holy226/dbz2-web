@@ -90,6 +90,41 @@ describe('실행 루프', () => {
     expect(r.calls.render).toBe(1);
   });
 
+  it('각성 영상이 시작되면 그 자리에서 에뮬을 멈추고, 영상이 끝나면 다시 돌린다', () => {
+    const r = rig();
+    r.loop.speed = 2;
+    let playing = false;
+    let drawn = 0;
+    let checks = 0;
+    let left = 2;
+    r.loop.awaken = {
+      get playing() { return playing; },
+      check: () => { checks++; if (checks === 1) { playing = true; return true; } return false; },
+      draw: () => { drawn++; if (--left <= 0) playing = false; return playing; },
+      reset: () => { playing = false; },
+    };
+    const L = r.loop as unknown as { frame(n: number): void; last: number };
+    L.last = 0;
+    L.frame(1000 / 60 * 2 + 0.1);
+    expect(r.runs()).toBe(1); // 첫 run 뒤 바로 멈춤
+    expect(drawn).toBe(1);
+    expect(r.calls.render).toBe(0); // 게임 화면 대신 영상
+    L.frame(1000 / 60 * 4 + 0.2);
+    expect(r.runs()).toBe(1);
+    expect(drawn).toBe(2); // 영상 끝
+    L.frame(1000 / 60 * 6 + 0.3);
+    expect(r.runs()).toBe(5);
+    expect(r.calls.render).toBeGreaterThan(0);
+  });
+
+  it('불러오기(resetTune)하면 각성 상태도 처음으로', () => {
+    const r = rig();
+    let resets = 0;
+    r.loop.awaken = { playing: false, check: () => false, draw: () => false, reset: () => { resets++; } };
+    r.loop.resetTune();
+    expect(resets).toBe(1);
+  });
+
   /** 그림자 실행을 흉내 내는 가짜 코어: 상태 = RAM 사본, 그림자 run은 음악 소리(1000) 한 덩이를 낸다. */
   function tuneRig() {
     const pushed: Int16Array[] = [];

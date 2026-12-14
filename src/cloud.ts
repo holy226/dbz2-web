@@ -80,6 +80,25 @@ export class CloudSync {
     if (!r.ok) throw new Error(`서버 오류 (${r.status})`);
   }
 
+  /** 서버에 둔 HD판 자료. 아직 없으면 null. */
+  async getAsset(name: string): Promise<Uint8Array | null> {
+    try {
+      return new Uint8Array(await (await this.get('/asset/' + name)).arrayBuffer());
+    } catch (e) {
+      if ((e as { status?: number }).status === 404) return null;
+      throw e;
+    }
+  }
+
+  /** HD판 자료를 서버에 둔다(한 벌만, 덮어씀). */
+  async putAsset(name: string, b: Uint8Array): Promise<void> {
+    if (!this.url || !this.key) throw new Error('먼저 키를 넣어 주세요');
+    const r = await this.fetchFn(this.url + '/asset/' + name, {
+      method: 'PUT', body: b as BodyInit, headers: { Authorization: 'Bearer ' + this.key, 'Content-Type': 'application/octet-stream' },
+    });
+    if (!r.ok) throw new Error(`서버 오류 (${r.status})`);
+  }
+
   private async send(): Promise<PushResult> {
     try {
       const body = await this.make();

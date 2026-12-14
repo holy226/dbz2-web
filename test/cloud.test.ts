@@ -110,3 +110,21 @@ describe('CloudSync 대사 파일', () => {
     expect((calls[1].init.headers as Record<string, string>).Authorization).toBe('Bearer k1');
   });
 });
+
+describe('CloudSync HD 자료', () => {
+  it('자료를 올리고 받는다, 없으면 null', async () => {
+    let stored: Uint8Array | null = null;
+    const calls: { url: string; init: RequestInit }[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      calls.push({ url, init });
+      if (init.method === 'PUT') { stored = new Uint8Array(await new Response(init.body).arrayBuffer()); return new Response('{}'); }
+      return stored === null ? new Response('nf', { status: 404 }) : new Response(stored as BodyInit);
+    }) as unknown as typeof fetch;
+    const c = new CloudSync('https://s.example', 'k1', async () => new Uint8Array(), f);
+    expect(await c.getAsset('awaken.bin')).toBeNull();
+    await c.putAsset('awaken.bin', new Uint8Array([7, 8]));
+    expect([...(await c.getAsset('awaken.bin'))!]).toEqual([7, 8]);
+    expect(calls[1].url).toBe('https://s.example/asset/awaken.bin');
+    expect((calls[1].init.headers as Record<string, string>).Authorization).toBe('Bearer k1');
+  });
+});

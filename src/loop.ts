@@ -52,6 +52,14 @@ export function toRGBA(rgb: Int32Array, out: Uint8ClampedArray): void {
   }
 }
 
+/** 각성 영상 재생기(src/hd/awaken.ts의 Awaken). check: 이번 run에서 시작했으면 true. draw: 아직 트는 중이면 true. */
+export interface AwakenLike {
+  readonly playing: boolean;
+  check(ram: Uint8Array, now: number): boolean;
+  draw(ctx: CanvasRenderingContext2D, now: number): boolean;
+  reset(): void;
+}
+
 export interface LoopHooks {
   onHotkey(h: Hotkey): void;
   onPadChange(c: 'connected' | 'disconnected'): void;
@@ -96,6 +104,8 @@ export class Loop {
   private timed = 0;
   private frameMs: number;
   private feed = true; // 2×에서는 두 번째 run의 소리를 버린다
+  /** HD판 각성 영상(사용자가 HD 자료를 넣었을 때만). 트는 동안 에뮬을 멈춘다. */
+  awaken: AwakenLike | null = null;
 
   constructor(private core: Core, private input: Input, audio: Audio,
               canvas: HTMLCanvasElement, private hooks: LoopHooks,
@@ -181,6 +191,7 @@ export class Loop {
 
   /** 다른 상태를 불러왔을 때(불러오기·리셋) 그림자 음악을 버린다. */
   resetTune(): void {
+    this.awaken?.reset();
     this.tune.reset();
     this.music = [];
     this.musicLen = 0;
@@ -197,14 +208,24 @@ export class Loop {
 
     const r = this.input.poll(navigator.getGamepads?.() ?? []);
     if (r.changed) this.hooks.onPadChange(r.changed);
+    if (this.awaken?.playing) {
+      if (!this.awaken.draw(this.ctx, now / 1000)) this.draw();
+      return;
+    }
     const t0 = this.hooks.onTiming ? this.clock() : 0;
-    for (let s = 0; s < steps; s++) {
-      for (let k = 0; k < this.speed; k++) {
+    let paused = false;
+    for (let s = 0; s < steps && !paused; s++) {
+      for (let k = 0; k < this.speed && !paused; k++) {
         this.feed = k === 0;
         this.runOnce(r.buttons);
         this.overlay?.step(this.core.ram);
+        paused = !!this.awaken?.check(this.core.ram, now / 1000);
       }
       this.feed = true;
+    }
+    if (paused) {
+      this.awaken!.draw(this.ctx, now / 1000);
+      return;
     }
     if (this.hooks.onTiming) this.emuMs += this.clock() - t0;
     this.draw();

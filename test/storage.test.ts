@@ -37,6 +37,13 @@ describe('Store', () => {
     expect(await s.getState('auto', CORE_BUILD)).toEqual({ ok: false, reason: 'none' });
   });
 
+  it('HD 자료 왕복, 없으면 null', async () => {
+    const s = await fresh();
+    expect(await s.getAsset('awaken.bin')).toBe(null);
+    await s.putAsset('awaken.bin', new Uint8Array([3, 4]));
+    expect(await s.getAsset('awaken.bin')).toEqual(new Uint8Array([3, 4]));
+  });
+
   it('ROM 왕복', async () => {
     const s = await fresh();
     await s.putRom({ name: 'a.nes', sha1: 'x', bytes: new Uint8Array([9]) });

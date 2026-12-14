@@ -86,3 +86,29 @@ describe('대사 파일 보관', () => {
     expect((await worker.fetch(req('/tsv', { method: 'PUT', body: new Uint8Array() }), env)).status).toBe(400);
   });
 });
+
+describe('HD 자료 보관', () => {
+  it('정해진 이름의 자료를 올리고 그대로 받는다', async () => {
+    const env = mkEnv();
+    const body = new Uint8Array([1, 2, 3, 4]);
+    expect((await worker.fetch(req('/asset/awaken.bin', { method: 'PUT', body }), env)).status).toBe(200);
+    const r = await worker.fetch(req('/asset/awaken.bin'), env);
+    expect(r.status).toBe(200);
+    expect([...new Uint8Array(await r.arrayBuffer())]).toEqual([1, 2, 3, 4]);
+    expect(env.SAVES.m.has('assets/awaken.bin')).toBe(true);
+  });
+
+  it('정해지지 않은 이름·빈 파일·키 없음은 거절, 없으면 404', async () => {
+    const env = mkEnv();
+    expect((await worker.fetch(req('/asset/evil.bin', { method: 'PUT', body: new Uint8Array([1]) }), env)).status).toBe(400);
+    expect((await worker.fetch(req('/asset/awaken.bin', { method: 'PUT', body: new Uint8Array() }), env)).status).toBe(400);
+    expect((await worker.fetch(req('/asset/awaken.bin', {}, null), env)).status).toBe(401);
+    expect((await worker.fetch(req('/asset/awaken.bin'), env)).status).toBe(404);
+  });
+
+  it('12MB 영상도 받는다', async () => {
+    const env = mkEnv();
+    const body = new Uint8Array(12_500_000);
+    expect((await worker.fetch(req('/asset/awaken.bin', { method: 'PUT', body }), env)).status).toBe(200);
+  });
+});
