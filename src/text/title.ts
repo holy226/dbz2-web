@@ -33,12 +33,14 @@ export interface TitleJob {
   size?: number;
   /** 세로로 차지하는 칸 수. 기본 1. */
   rows?: number;
+  /** 왼쪽 맞춤일 때 띄울 폭(4배 화면 픽셀). */
+  indent?: number;
 }
 
 const num = (d: string) => (d === '1' ? '1을' : '2를');
 
 // 긴 것부터 맞춘다. 화면에서는 탁점이 윗줄에 있으므로 「デ」「ど」는 「テ」「と」로 찍힌다.
-const RULES: { re: RegExp; out: (m: RegExpExecArray) => string; center: boolean }[] = [
+const RULES: { re: RegExp; out: (m: RegExpExecArray) => string; center: boolean; indent?: number }[] = [
   { re: /との?テータを うつしますか\?/, out: () => '어느 기록을 복사할까요?', center: true },
   { re: /との?テータを けしますか\?/, out: () => '어느 기록을 지울까요?', center: true },
   { re: /テータ([12])を けしますか\?/, out: (m) => `기록 ${num(m[1])} 지울까요?`, center: true },
@@ -49,7 +51,7 @@ const RULES: { re: RegExp; out: (m: RegExpExecArray) => string; center: boolean 
   { re: /さいしょから/, out: () => '처음부터', center: false },
   { re: /(?<![^ ])いいえ(?![^ ])/, out: () => '아니요', center: false },
   { re: /(?<![^ ])はい(?![^ ])/, out: () => '예', center: false },
-  { re: /テータ([12])/, out: (m) => `기록 ${m[1]}`, center: false },
+  { re: /テータ([12])/, out: (m) => `기록 ${m[1]}`, center: false, indent: 16 }, // 커서 구슬에 붙지 않게
 ];
 
 /**
@@ -78,7 +80,7 @@ export function planTitle(sym: (x: number, y: number) => string, scene: number):
         const right = 6 + b;
         const erase: { x: number; y: number }[] = [];
         for (let i = x; i < right; i++) if (sym(i, y - 1) === '゛') erase.push({ x: i, y: y - 1 });
-        found.push({ text: r.out(m), x, right, y, center: r.center, erase });
+        found.push({ text: r.out(m), x, right, y, center: r.center, erase, ...(r.indent ? { indent: r.indent } : {}) });
       }
     }
     jobs.push(...found.sort((p, q) => p.x - q.x));
@@ -131,8 +133,9 @@ export function drawTitle(ctx: CanvasRenderingContext2D, rgb: Int32Array, jobs: 
     ctx.fillStyle = css(paper);
     ctx.fillRect(j.x * 32, j.y * 32, (j.right - j.x) * 32, rows * 32);
     for (const e of j.erase) ctx.fillRect(e.x * 32, e.y * 32, 32, 32);
-    const room = (j.right - j.x) * 32 - 2;
-    const left = j.x * 32 + (j.center ? Math.max(0, (room - fitWidth(j.text, size)) / 2) : 0);
+    const pad = j.indent ?? 0;
+    const room = (j.right - j.x) * 32 - 2 - pad;
+    const left = j.x * 32 + pad + (j.center ? Math.max(0, (room - fitWidth(j.text, size)) / 2) : 0);
     line(ctx, j.text, css(ink), left, j.y * 32 + rows * 16, size, room);
   }
 }

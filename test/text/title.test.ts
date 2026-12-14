@@ -63,6 +63,11 @@ describe('planTitle (타이틀 일본어 메뉴 → 한국어)', () => {
     expect(jobs.map((j) => [j.text, j.x, j.right, j.center])).toEqual([['기록 1', 8, 12, false]]);
   });
 
+  it('「기록 1」은 왼쪽 커서 구슬에 붙지 않게 반 칸 띄운다', () => {
+    const jobs = planTitle(screen({ 20: '●●データ1 ¤¤ ¤¤¤¤¤¤¤¤●●' }), 17);
+    expect(jobs[0].indent).toBe(16);
+  });
+
   it('기록 고르기 아래 「さいしょから」는 「처음부터」', () => {
     const jobs = planTitle(screen({ 22: '       さいしょから' }), 17);
     expect(jobs.map((j) => [j.text, j.x, j.right, j.center])).toEqual([['처음부터', 13, 19, false]]);
