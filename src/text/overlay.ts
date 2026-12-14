@@ -8,11 +8,14 @@ import type { Run } from './rewrite';
 import { covers, drawTitle, titleJobs } from './title';
 import { CardScanner, findLabels, findPinch, findSigns } from '../hd/scan';
 import { drawCards, drawLabels, drawPinch, drawSchools, drawSigns } from '../hd/draw';
+import { drawSuperFaces } from '../hd/super';
 
 export type TextMode = 'hd' | 'original';
 
 export class TextOverlay {
   mode: TextMode = 'hd';
+  /** 웹 추가: 각성 뒤 손오공 초사이어인 초상화(HD판 gold5.png 자세 16). null이면 그리지 않는다. */
+  superFace: ImageBitmap | null = null;
   private hangul = new Hangul();
   private cards = new CardScanner();
   private dialogue = new Dialogue();
@@ -85,6 +88,7 @@ export class TextOverlay {
       drawSchools(ctx, this.cards.schools(rgb), rgb);
       drawLabels(ctx, findLabels(rgb));
       drawSigns(ctx, findSigns(rgb));
+      if (this.superFace) drawSuperFaces(ctx, rgb, this.superFace);
       drawPinch(ctx, rgb, findPinch(rgb));
       if (!c) return;
       c.find(rgb, ram);

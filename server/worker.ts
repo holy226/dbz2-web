@@ -12,7 +12,7 @@ export interface Env { SAVES: R2Like; SAVE_KEY: string }
 const ORIGINS = ['https://holy226.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 const MAX = 2_000_000;
 const MAX_ASSET = 20_000_000;
-const ASSETS = ['awaken.bin'];
+const ASSETS = ['awaken.bin', 'gold5.png'];
 
 function cors(req: Request): Record<string, string> {
   const o = req.headers.get('Origin');

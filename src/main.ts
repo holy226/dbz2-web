@@ -10,6 +10,7 @@ import { choose, pickFile, pickRom, tapToStart, toast } from './ui';
 import { applyTextMode, loadFont, TextOverlay } from './text/overlay';
 import { importTsv } from './text/tsv';
 import { Awaken, AWAKEN_NAME, extractAwaken } from './hd/awaken';
+import { extractGold, GOLD_NAME, loadSuperFace } from './hd/super';
 import { shouldShow, VirtualPad } from './vpad';
 import { SLOTS, slotLabel } from './slots';
 import { SramKeeper, sramIn } from './sram';
@@ -289,7 +290,7 @@ async function main() {
       cloud.key = k;
       cloudFailed = false;
       void syncTsv();
-      void syncAwaken();
+      void syncAssets();
       // 게임 안 저장이 없는 새 기기(예: 홈 화면 앱)면 빈 기록을 올리지 않고 서버 기록부터 고르게 한다.
       const has = (await store.getSram(rom.sha1).catch(() => null))?.some((v) => v !== 0);
       if (!has) {
@@ -383,36 +384,60 @@ async function main() {
       }
     } catch { /* 오프라인이면 다음에 연다 */ }
   };
-  /** 웹 추가: HD판 각성 영상. 있으면 프리저전에서 크리링이 쓰러질 때 튼다. */
-  const useAwaken = (bin: Uint8Array | null) => { loop.awaken = bin ? new Awaken(bin) : null; };
-  /** 각성 영상을 서버와 맞춘다(대사 파일과 같은 방식). */
-  const syncAwaken = async (upload = false) => {
+  /** 웹 추가: 손오공 초사이어인 외형(HD판 Variant). 그림이 있고 켜져 있을 때만 초상화를 바꾼다. */
+  let goldFace: ImageBitmap | null = null;
+  const applySuper = () => { textOverlay.superFace = settings.super ? goldFace : null; loop.draw(); };
+  const useGold = async (png: Uint8Array | null) => { goldFace = png ? await loadSuperFace(png) : null; applySuper(); };
+  /** 웹 추가: HD판 각성 영상. 있으면 프리저전에서 크리링이 쓰러질 때 틀고, 초사이어인 외형을 켠다. */
+  const useAwaken = (bin: Uint8Array | null) => {
+    loop.awaken = bin ? new Awaken(bin, () => {
+      settings.super = true;
+      void store.putSettings(settings).catch(() => {});
+      textOverlay.superFace = goldFace;
+    }) : null;
+  };
+  const ASSET_KINDS = [
+    { name: AWAKEN_NAME, ok: (b: Uint8Array) => !!extractAwaken({ name: AWAKEN_NAME, bytes: b }), use: (b: Uint8Array) => useAwaken(b), label: '각성 영상' },
+    { name: GOLD_NAME, ok: (b: Uint8Array) => !!extractGold({ name: GOLD_NAME, bytes: b }), use: (b: Uint8Array) => void useGold(b), label: '초사이어인 그림' },
+  ];
+  /** HD판 자료를 서버와 맞춘다(대사 파일과 같은 방식). */
+  const syncAssets = async (upload: string[] = []) => {
     if (!cloud?.key) return;
-    try {
-      const local = await store.getAsset(AWAKEN_NAME).catch(() => null);
-      if (local && upload) { await cloud.putAsset(AWAKEN_NAME, local); return; }
-      const remote = await cloud.getAsset(AWAKEN_NAME);
-      if (!local && remote && extractAwaken({ name: AWAKEN_NAME, bytes: remote })) {
-        await store.putAsset(AWAKEN_NAME, remote);
-        useAwaken(remote);
-        toast('각성 영상을 서버에서 받았습니다');
-      } else if (local && !remote) {
-        await cloud.putAsset(AWAKEN_NAME, local);
-      }
-    } catch { /* 오프라인이면 다음에 연다 */ }
+    for (const a of ASSET_KINDS) {
+      try {
+        const local = await store.getAsset(a.name).catch(() => null);
+        if (local && upload.includes(a.name)) { await cloud.putAsset(a.name, local); continue; }
+        const remote = await cloud.getAsset(a.name);
+        if (!local && remote && a.ok(remote)) {
+          await store.putAsset(a.name, remote);
+          a.use(remote);
+          toast(a.label + '을 서버에서 받았습니다');
+        } else if (local && !remote) {
+          await cloud.putAsset(a.name, local);
+        }
+      } catch { /* 오프라인이면 다음에 연다 */ }
+    }
+  };
+  const toggleSuper = async () => {
+    if (!goldFace) { toast('HD판 zip을 먼저 넣어 주세요 (대사 파일 넣기)', 3000); return; }
+    settings.super = !settings.super;
+    applySuper();
+    await store.putSettings(settings).catch(() => {});
+    toast(settings.super ? '손오공 초사이어인 외형' : '손오공 원래 모습');
   };
   const addTsv = async () => {
     const f = await pickFile({
       title: '대사 파일 넣기',
-      text: '격신프리저HD 개정판 zip을 골라 주세요(대사 파일과 각성 영상을 함께 꺼냅니다). text.tsv나 awaken.bin 하나만 골라도 됩니다. 저장 서버에 연결돼 있으면 서버에도 보관해 다른 기기에서 자동으로 받습니다.',
-      accept: '.tsv,.zip,.txt,.bin',
+      text: '격신프리저HD 개정판 zip을 골라 주세요(대사 파일·각성 영상·초사이어인 그림을 함께 꺼냅니다). text.tsv·awaken.bin·gold5.png 하나만 골라도 됩니다. 저장 서버에 연결돼 있으면 서버에도 보관해 다른 기기에서 자동으로 받습니다.',
+      accept: '.tsv,.zip,.txt,.bin,.png',
       button: '파일 고르기',
     });
     if (!f) return;
     try {
       const t = await importTsv(store, f);
       const movie = extractAwaken(f);
-      if (t === null && movie === null) { toast('text.tsv나 awaken.bin을 찾지 못했습니다', 3000); return; }
+      const gold = extractGold(f);
+      if (t === null && movie === null && gold === null) { toast('text.tsv·awaken.bin·gold5.png를 찾지 못했습니다', 3000); return; }
       if (t !== null) {
         textOverlay.setTsv(t);
         loop.draw();
@@ -421,9 +446,13 @@ async function main() {
       if (movie !== null) {
         await store.putAsset(AWAKEN_NAME, movie);
         useAwaken(movie);
-        void syncAwaken(true);
       }
-      toast(t !== null && movie !== null ? '대사 파일과 각성 영상을 넣었습니다' : t !== null ? '대사 파일을 넣었습니다' : '각성 영상을 넣었습니다');
+      if (gold !== null) {
+        await store.putAsset(GOLD_NAME, gold);
+        await useGold(gold);
+      }
+      void syncAssets([...(movie ? [AWAKEN_NAME] : []), ...(gold ? [GOLD_NAME] : [])]);
+      toast([t && '대사 파일', movie && '각성 영상', gold && '초사이어인 그림'].filter(Boolean).join('·') + '을 넣었습니다');
     } catch (e) {
       toast('저장 실패: ' + (e as Error).message, 4000);
     }
@@ -459,6 +488,7 @@ async function main() {
         '이어하기', '저장하기', '불러오기', '처음으로 (리셋)',
         `배속: ${settings.speed}×`, `소리: ${settings.sound ? '켬' : '끔'}`,
         `글자: ${settings.text === 'hd' ? '고화질' : '원본'}`,
+        `초사이어인 외형: ${settings.super ? '켬' : '끔'}`,
         textOverlay.hasTsv ? '대사 파일 다시 넣기' : '대사 파일 넣기',
         `가상 패드: ${VPAD_LABEL[settings.vpad]}`,
         '기록 백업', ...(CLOUD_URL ? [cloudLabel()] : []), 'ROM 다시 넣기', '패드 확인 페이지', '새 판 확인 (새로고침)',
@@ -470,19 +500,20 @@ async function main() {
       else if (c === 4) { await toggleSpeed(); continue; }
       else if (c === 5) { await toggleSound(); continue; }
       else if (c === 6) { await toggleText(); continue; }
-      else if (c === 7) { await addTsv(); continue; }
-      else if (c === 8) { await cycleVpad(); continue; }
-      else if (c === 9) { if (!(await backupMenu())) continue; }
-      else if (CLOUD_URL && c === 10) { await cloudMenu(); continue; }
-      else if (c === 10 + k) {
+      else if (c === 7) { await toggleSuper(); continue; }
+      else if (c === 8) { await addTsv(); continue; }
+      else if (c === 9) { await cycleVpad(); continue; }
+      else if (c === 10) { if (!(await backupMenu())) continue; }
+      else if (CLOUD_URL && c === 11) { await cloudMenu(); continue; }
+      else if (c === 11 + k) {
         await saveTo('auto');
         await ensureRom(store, input);
         return location.reload();
-      } else if (c === 11 + k) {
+      } else if (c === 12 + k) {
         await saveTo('auto');
         location.href = './pad.html';
         return;
-      } else if (c === 12 + k) {
+      } else if (c === 13 + k) {
         if (await refreshApp()) return;
         continue;
       }
@@ -535,7 +566,8 @@ async function main() {
   textOverlay.setTsv(await store.getTsv().catch(() => null));
   void syncTsv();
   useAwaken(await store.getAsset(AWAKEN_NAME).catch(() => null));
-  void syncAwaken();
+  await useGold(await store.getAsset(GOLD_NAME).catch(() => null));
+  void syncAssets();
   textOverlay.mode = fontOk ? settings.text : 'original';
   applyTextMode(screen, textOverlay.mode);
   loop.overlay = textOverlay;

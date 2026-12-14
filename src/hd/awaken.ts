@@ -161,7 +161,7 @@ export class Awaken {
   private watcher = new AwakenWatch();
   private player: AwakenPlayer;
 
-  constructor(bin: Uint8Array) { this.player = new AwakenPlayer(bin); }
+  constructor(bin: Uint8Array, private onBegin: () => void = () => {}) { this.player = new AwakenPlayer(bin); }
 
   get playing(): boolean { return this.player.playing; }
 
@@ -169,6 +169,7 @@ export class Awaken {
     if (!this.watcher.watch(ram)) return false;
     this.watcher.begin();
     this.player.begin(now);
+    this.onBegin();
     return true;
   }
 

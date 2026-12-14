@@ -106,6 +106,12 @@ describe('HD 자료 보관', () => {
     expect((await worker.fetch(req('/asset/awaken.bin'), env)).status).toBe(404);
   });
 
+  it('초사이어인 그림(gold5.png)도 받는다', async () => {
+    const env = mkEnv();
+    expect((await worker.fetch(req('/asset/gold5.png', { method: 'PUT', body: new Uint8Array([9]) }), env)).status).toBe(200);
+    expect((await worker.fetch(req('/asset/gold5.png'), env)).status).toBe(200);
+  });
+
   it('12MB 영상도 받는다', async () => {
     const env = mkEnv();
     const body = new Uint8Array(12_500_000);

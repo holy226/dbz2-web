@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { CardScanner, findLabels, findPinch, findSigns, type Tables } from '../../src/hd/scan';
+import { CardScanner, findFaces, findLabels, findPinch, findSigns, type Tables } from '../../src/hd/scan';
 import { WIGI } from '../../src/rompatch';
 
 // 원판 그림 대신 만든 가짜 무늬로 표(해시)를 만들어 찾기 규칙만 시험한다.
@@ -168,5 +168,26 @@ describe('수련장 기둥의 「修」 판', () => {
     const rgb = new Int32Array(61440).fill(COLORS[3]);
     g.forEach((v, i) => { rgb[(96 + (i >> 4)) * 256 + 64 + (i & 15)] = COLORS[i === 100 ? (v + 1) % 3 : v]; });
     expect(findSigns(rgb, hash)).toEqual([]);
+  });
+});
+
+describe('얼굴 모양(초사이어인 초상화 자리)', () => {
+  seed = 33;
+  const face = Array.from({ length: 32 * 24 }, () => rnd(4));
+  face[0] = 0; face[9] = 1; face[2 * 32 + 18] = 2; face[3 * 32 + 27] = 3;
+  const seenOrder: number[] = [];
+  const shape = fnv(face.map((v) => { if (!seenOrder.includes(v)) seenOrder.push(v); return seenOrder.indexOf(v); }));
+  const put = (rgb: Int32Array, x: number, y: number, colors: number[]) => face.forEach((v, i) => { rgb[(y + (i >> 5)) * 256 + x + (i & 31)] = colors[v]; });
+  test('색이 달라도(팔레트 무관) 같은 모양이면 찾는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[0]);
+    put(rgb, 16, 176, COLORS);
+    put(rgb, 32, 112, [0x111111, 0x222222, 0x333333, 0x444444]);
+    expect(findFaces(rgb, shape)).toEqual([{ x: 32, y: 112 }, { x: 16, y: 176 }]);
+  });
+  test('한 점이라도 다르면 찾지 않는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[0]);
+    put(rgb, 16, 176, COLORS);
+    rgb[180 * 256 + 30] = rgb[180 * 256 + 30] === COLORS[1] ? COLORS[2] : COLORS[1];
+    expect(findFaces(rgb, shape)).toEqual([]);
   });
 });

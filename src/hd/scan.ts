@@ -273,6 +273,33 @@ export function findSigns(rgb: Int32Array, hash = SIGN): Sign[] {
   return out;
 }
 
+/** 캐릭터 얼굴(32×32 중 위 24줄) 모양 해시. 색 대신 "처음 나온 순서" 번호로 세어 팔레트와 무관하다. ROM 그림에서 계산. 웹 추가. */
+export const FACE_SHAPES = { goku: 0xa39f24a9 };
+
+/** 8점 단위 자리 중 얼굴 모양 해시가 shape인 곳. 아래 8줄은 표식 스프라이트가 겹쳐 비교하지 않는다. */
+export function findFaces(rgb: Int32Array, shape: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  const seen: number[] = [];
+  for (let y = 0; y <= 208; y += 8) {
+    for (let x = 0; x <= 224; x += 8) {
+      const p = y * 256 + x;
+      if (rgb[p] === rgb[p + 9] && rgb[p] === rgb[p + 2066] && rgb[p] === rgb[p + 4123]) continue;
+      seen.length = 0;
+      let h = 0x811c9dc5;
+      for (let r = 0; r < 24 && seen.length <= 4; r++) {
+        for (let c = 0; c < 32; c++) {
+          const v = rgb[p + r * 256 + c];
+          let k = seen.indexOf(v);
+          if (k < 0) { k = seen.length; seen.push(v); }
+          h = Math.imul(h ^ k, 0x01000193) >>> 0;
+        }
+      }
+      if (seen.length <= 4 && h === shape) out.push({ x, y });
+    }
+  }
+  return out;
+}
+
 const PINCH_ROWS = WIGI.map((r) => [...r].map((c) => c === '#'));
 
 /** 「위기!」 글자 조각(바꿔 넣은 ROM 조각) 위치. extra: 글자 아닌데 칠해진 점(겹친 얼굴 등)의 화면 위치. */
