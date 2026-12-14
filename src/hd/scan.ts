@@ -273,28 +273,36 @@ export function findSigns(rgb: Int32Array, hash = SIGN): Sign[] {
   return out;
 }
 
-/** 캐릭터 얼굴(32×32 중 위 24줄) 모양 해시. 색 대신 "처음 나온 순서" 번호로 세어 팔레트와 무관하다. ROM 그림에서 계산. 웹 추가. */
-export const FACE_SHAPES = { goku: 0xa39f24a9 };
+/** 캐릭터 얼굴(32×32 중 위 24줄) 모양 해시. 색 대신 "처음 나온 순서" 번호로 세어 팔레트와 무관하다.
+ *  mark는 17째 줄(눈 높이)만 같은 방식으로 센 값으로, 먼저 이것만 비교해 빨리 거른다. ROM 그림에서 계산. 웹 추가. */
+export interface FaceShape { mark: number; shape: number }
+export const FACE_SHAPES = { goku: { mark: 0x1670a201, shape: 0xa39f24a9 } };
+export const FACE_MARK_ROW = 16;
 
-/** 8점 단위 자리 중 얼굴 모양 해시가 shape인 곳. 아래 8줄은 표식 스프라이트가 겹쳐 비교하지 않는다. */
-export function findFaces(rgb: Int32Array, shape: number): { x: number; y: number }[] {
+/** 32점을 "처음 나온 순서" 번호로 센 해시. 4색을 넘으면 -1. */
+function rowShape(rgb: Int32Array, p: number, seen: number[], h: number): number {
+  for (let c = 0; c < 32; c++) {
+    const v = rgb[p + c];
+    let k = seen.indexOf(v);
+    if (k < 0) { if (seen.length === 4) return -1; k = seen.length; seen.push(v); }
+    h = Math.imul(h ^ k, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
+/** 8점 단위 자리 중 얼굴 모양이 face인 곳. 아래 8줄은 표식 스프라이트가 겹쳐 비교하지 않는다. */
+export function findFaces(rgb: Int32Array, face: FaceShape): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
   const seen: number[] = [];
   for (let y = 0; y <= 208; y += 8) {
     for (let x = 0; x <= 224; x += 8) {
       const p = y * 256 + x;
-      if (rgb[p] === rgb[p + 9] && rgb[p] === rgb[p + 2066] && rgb[p] === rgb[p + 4123]) continue;
+      seen.length = 0;
+      if (rowShape(rgb, p + FACE_MARK_ROW * 256, seen, 0x811c9dc5) !== face.mark) continue;
       seen.length = 0;
       let h = 0x811c9dc5;
-      for (let r = 0; r < 24 && seen.length <= 4; r++) {
-        for (let c = 0; c < 32; c++) {
-          const v = rgb[p + r * 256 + c];
-          let k = seen.indexOf(v);
-          if (k < 0) { k = seen.length; seen.push(v); }
-          h = Math.imul(h ^ k, 0x01000193) >>> 0;
-        }
-      }
-      if (seen.length <= 4 && h === shape) out.push({ x, y });
+      for (let r = 0; r < 24 && h >= 0; r++) h = rowShape(rgb, p + r * 256, seen, h);
+      if (h === face.shape) out.push({ x, y });
     }
   }
   return out;
