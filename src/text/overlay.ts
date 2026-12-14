@@ -81,7 +81,7 @@ export class TextOverlay {
       this.hangul.draw(ctx, rgb);
       drawTitle(ctx, rgb, title);
       // 웹 추가(HD판 이식): 카드·캐릭터 아래 한자 표식·「위기!」를 고해상도로.
-      drawCards(ctx, this.cards.cards(rgb), rgb);
+      drawCards(ctx, this.cards.cards(rgb));
       drawSchools(ctx, this.cards.schools(rgb));
       drawPinch(ctx, rgb, findPinch(rgb));
       if (!c) return;
