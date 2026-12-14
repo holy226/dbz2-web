@@ -14,8 +14,8 @@ export interface Tables {
   halves: number[];
   /** 중력 수련 특수 카드 가운데(16~31줄, 16~23칸) 검은 점 해시: 0 중, 1 悟, 2 惑. */
   marks: number[];
-  /** 아이템 카드 얼굴 아래 「助」 표식 16×16(2색) 해시. 웹 추가: HD판은 이 표식을 바꾸지 않는다. */
-  help: number;
+  /** 아이템 카드 얼굴 아래 표식 16×16(2색) 해시, ITEM_KANJI 순서. 웹 추가: HD판은 이 표식을 바꾸지 않는다. */
+  items: number[];
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -29,8 +29,12 @@ export const TABLES: Tables = {
   back: 0xa0db0054,
   halves: [0xc3b19717, 0xb735a6f0, 0x49d901c9, 0x73a69370, 0x01b15dfe],
   marks: [3114750989, 2783395307, 234835509],
-  help: 0xc55e14c3,
+  items: [0xd9e5e2ea, 0xacf0c784, 0x04df56f4, 0xbf310e36, 0x037fcc45, 0x8ad4930e, 0xe053ae70, 0xf4f65d70,
+    0x0ff73173, 0xc55e14c3, 0x660ec087, 0x3bc2de40, 0xe6502f64, 0xcc127810, 0xbae99130, 0xf90f8f5d],
 };
+
+/** 아이템 카드 표식 한자(ROM 그림 0xC0~0xCF, 0xE0~0xEF 순서). */
+export const ITEM_KANJI = '怒龍仙闘食命尾封化助力気攻防無術';
 
 /** 특수 카드 가운데 글자(HD판 Cards.Stack). */
 export const MARKS = '중悟惑';
@@ -188,7 +192,7 @@ export class CardScanner {
     return k >= 0 ? { id: (top * 5 + k) * 8 + low, mark: -1 } : null;
   }
 
-  /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀, 5 = 助(아이템). */
+  /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀, 5~20 = 아이템 표식(ITEM_KANJI). */
   schools(rgb: Int32Array): { x: number; y: number; kanji: number }[] {
     const out: { x: number; y: number; kanji: number }[] = [];
     for (let y = 0; y <= 224; y += 8) {
@@ -199,12 +203,74 @@ export class CardScanner {
         if (ink === paper || rgb[p + 515] !== rgb[p + 540] || rgb[p + 515] === ink) continue;
         this.pal = [paper, ink, 0, 0];
         let k = this.face(rgb, p + 8, 8, 5, 2);
-        if (k < 0 && this.hashBox(rgb, p + 8, 16, 16, 2) === this.t.help) k = 5;
+        if (k < 0) {
+          const i = this.t.items.indexOf(this.hashBox(rgb, p + 8, 16, 16, 2));
+          if (i >= 0) k = 5 + i;
+        }
         if (k >= 0) out.push({ x, y, kanji: k });
       }
     }
     return out;
   }
+}
+
+/** 카드 메뉴 얼굴 아래 BATTLE·MAP 글씨(각 24×8, 2색) 해시. 웹 추가. */
+export const LABELS = { battle: 0xe8ba8b9b, map: 0x288bf7e1 };
+
+export interface Label { x: number; y: number; word: 'BATTLE' | 'MAP'; ink: number; paper: number }
+
+function labelHash(rgb: Int32Array, p: number, paper: number, ink: number): number {
+  let h = 0x811c9dc5;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 24; c++) {
+      const v = rgb[p + r * 256 + c];
+      if (v !== paper && v !== ink) return BAD;
+      h = Math.imul(h ^ (v === ink ? 1 : 0), 0x01000193) >>> 0;
+    }
+  }
+  return h;
+}
+
+/** 카드 메뉴 얼굴 아래 BATTLE(왼쪽)·MAP(오른쪽, BATTLE 칸 24점 뒤) 글씨를 찾는다. */
+export function findLabels(rgb: Int32Array, t: { battle: number; map: number } = LABELS): Label[] {
+  for (let y = 40; y <= 100; y++) {
+    for (let x = 0; x <= 48; x++) {
+      const p = y * 256 + x;
+      const paper = rgb[p];
+      const out: Label[] = [];
+      // BATTLE은 둘째 줄 첫 점, MAP은 둘째 줄 넷째 점이 글씨 색이다.
+      const a = rgb[p + 256];
+      if (a !== paper && labelHash(rgb, p, paper, a) === t.battle) out.push({ x, y, word: 'BATTLE', ink: a, paper });
+      const b = rgb[p + 24 + 259];
+      if (b !== paper && labelHash(rgb, p + 24, paper, b) === t.map) out.push({ x: x + 24, y, word: 'MAP', ink: b, paper });
+      if (out.length > 0) return out;
+    }
+  }
+  return [];
+}
+
+/** 수련장 기둥 「修」 판(16×16, 테두리 검정·안쪽 테두리 분홍·바탕 크림 세 색) 해시. 웹 추가. */
+export const SIGN = 0x74605830;
+
+export interface Sign { x: number; y: number; outline: number; edge: number; paper: number }
+
+/** 8점 단위 자리의 「修」 판. 색은 왼쪽 위 (0,0)·(1,1)·(2,2) 점에서 읽는다. */
+export function findSigns(rgb: Int32Array, hash = SIGN): Sign[] {
+  const out: Sign[] = [];
+  for (let y = 0; y <= 224; y += 8) {
+    for (let x = 0; x <= 240; x += 8) {
+      const p = y * 256 + x;
+      const pal = [rgb[p], rgb[p + 257], rgb[p + 514]];
+      if (pal[0] === pal[1] || pal[1] === pal[2] || pal[0] === pal[2]) continue;
+      let h = 0x811c9dc5;
+      for (let i = 0; i < 256 && h !== BAD; i++) {
+        const k = pal.indexOf(rgb[p + (i >> 4) * 256 + (i & 15)]);
+        h = k < 0 ? BAD : Math.imul(h ^ k, 0x01000193) >>> 0;
+      }
+      if (h === hash) out.push({ x, y, outline: pal[0], edge: pal[1], paper: pal[2] });
+    }
+  }
+  return out;
 }
 
 const PINCH_ROWS = WIGI.map((r) => [...r].map((c) => c === '#'));

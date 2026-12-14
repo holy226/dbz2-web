@@ -1,6 +1,6 @@
 // 웹 추가(HD 개정판 Cards.cs·Render.cs 이식): 카드·한자 표식·「위기!」를 고해상도(4배)로 그린다.
 import { FONT_FAMILY, line } from '../text/pret';
-import { BACK, MARKS, type CardHit } from './scan';
+import { BACK, ITEM_KANJI, MARKS, type CardHit, type Label, type Sign } from './scan';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -203,8 +203,36 @@ export function drawSchools(g: CanvasRenderingContext2D, list: { x: number; y: n
     path(g, pts); g.closePath(); g.lineWidth = 2.5; g.strokeStyle = O_SALMON; g.stroke();
     stroke(g, O_SALMON, 2, [14, 32, 30, 32]);
     stroke(g, O_SALMON, 2, [98, 32, 114, 32]);
-    type(g, (KANJI + '助')[s.kanji], 64, 32, 45, 44, '#2a120a', O_INK);
+    type(g, (KANJI + ITEM_KANJI)[s.kanji], 64, 32, 45, 44, '#2a120a', O_INK);
     g.restore();
+  }
+}
+
+const css = (v: number) => `rgb(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255})`;
+
+/** 웹 추가: 카드 메뉴 얼굴 아래 BATTLE·MAP 글씨를 원작 색 그대로 고해상도 글자로. */
+export function drawLabels(g: CanvasRenderingContext2D, list: Label[]): void {
+  for (const l of list) {
+    g.fillStyle = css(l.paper);
+    g.fillRect(l.x * 4, l.y * 4, 96, 32);
+    // 원작 글씨 자리: BATTLE 0~22점, MAP 3~22점, 1~7줄.
+    const left = l.word === 'MAP' ? 12 : 0;
+    line(g, l.word, css(l.ink), l.x * 4 + left, l.y * 4 + 18, 36, 92 - left);
+  }
+}
+
+/** 웹 추가: 수련장 기둥 「修」 판을 원작 세 색 그대로 고해상도로. */
+export function drawSigns(g: CanvasRenderingContext2D, list: Sign[]): void {
+  for (const s of list) {
+    const x = s.x * 4;
+    const y = s.y * 4;
+    g.fillStyle = css(s.outline);
+    g.fillRect(x, y, 64, 64);
+    g.fillStyle = css(s.edge);
+    g.fillRect(x + 4, y + 4, 56, 56);
+    g.fillStyle = css(s.paper);
+    g.fillRect(x + 8, y + 8, 48, 48);
+    type(g, '修', x + 32, y + 32, 42, 42, css(s.outline), css(s.outline));
   }
 }
 

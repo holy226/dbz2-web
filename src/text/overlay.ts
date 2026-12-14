@@ -6,8 +6,8 @@ import { Hangul } from './hangul';
 import { FONT_FAMILY } from './pret';
 import type { Run } from './rewrite';
 import { covers, drawTitle, titleJobs } from './title';
-import { CardScanner, findPinch } from '../hd/scan';
-import { drawCards, drawPinch, drawSchools } from '../hd/draw';
+import { CardScanner, findLabels, findPinch, findSigns } from '../hd/scan';
+import { drawCards, drawLabels, drawPinch, drawSchools, drawSigns } from '../hd/draw';
 
 export type TextMode = 'hd' | 'original';
 
@@ -83,6 +83,8 @@ export class TextOverlay {
       // 웹 추가(HD판 이식): 카드·캐릭터 아래 한자 표식·「위기!」를 고해상도로.
       drawCards(ctx, this.cards.cards(rgb));
       drawSchools(ctx, this.cards.schools(rgb), rgb);
+      drawLabels(ctx, findLabels(rgb));
+      drawSigns(ctx, findSigns(rgb));
       drawPinch(ctx, rgb, findPinch(rgb));
       if (!c) return;
       c.find(rgb, ram);

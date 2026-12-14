@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { CardScanner, findPinch, type Tables } from '../../src/hd/scan';
+import { CardScanner, findLabels, findPinch, findSigns, type Tables } from '../../src/hd/scan';
 import { WIGI } from '../../src/rompatch';
 
 // 원판 그림 대신 만든 가짜 무늬로 표(해시)를 만들어 찾기 규칙만 시험한다.
@@ -29,8 +29,8 @@ const mask = new Uint8Array(192);
 for (let i = 0; i < 1536; i++) if (!inFace(i)) mask[i >> 3] |= 1 << (i & 7);
 const frameVals = card(0, 0, 0).filter((_, i) => !inFace(i));
 const halves = faces.slice(8, 13).map((f) => fnv(f.filter((_, i) => (i & 15) >= 8)));
-const helpFace = Array.from({ length: 256 }, (_, i) => (i === 0 ? 1 : rnd(2)));
-const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234, halves, marks: [1, 2, 3], help: fnv(helpFace) };
+const itemFaces = Array.from({ length: 16 }, () => Array.from({ length: 256 }, (_, i) => (i === 0 ? 1 : rnd(2))));
+const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234, halves, marks: [1, 2, 3], items: itemFaces.map(fnv) };
 
 function paint(rgb: Int32Array, x: number, y: number, g: number[]) {
   g.forEach((v, i) => { rgb[(y + (i >> 5)) * 256 + x + (i & 31)] = COLORS[v]; });
@@ -111,11 +111,13 @@ describe('캐릭터 아래 한자 표식', () => {
     }
     expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 16, y: 208, kanji: 0 }, { x: 208, y: 208, kanji: 3 }]);
   });
-  test('아이템 카드 얼굴 아래 「助」 표식(카드 메뉴 x=32, y=48)을 5번으로 읽는다', () => {
-    const rgb = new Int32Array(61440).fill(COLORS[0]);
-    helpFace.forEach((v, i) => { rgb[(48 + (i >> 4)) * 256 + 40 + (i & 15)] = COLORS[v]; });
-    rgb[50 * 256 + 35] = rgb[50 * 256 + 60] = COLORS[2];
-    expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 32, y: 48, kanji: 5 }]);
+  test('아이템 카드 얼굴 아래 표식 16가지(怒龍仙闘食命尾封化助力気攻防無術)를 5~20번으로 읽는다', () => {
+    for (const k of [0, 9, 11, 15]) {
+      const rgb = new Int32Array(61440).fill(COLORS[0]);
+      itemFaces[k].forEach((v, i) => { rgb[(48 + (i >> 4)) * 256 + 40 + (i & 15)] = COLORS[v]; });
+      rgb[50 * 256 + 35] = rgb[50 * 256 + 60] = COLORS[2];
+      expect(new CardScanner(T).schools(rgb)).toEqual([{ x: 32, y: 48, kanji: 5 + k }]);
+    }
   });
   test('상태창 얼굴 아래(x=32, y=144) 표식도 찾는다', () => {
     const rgb = new Int32Array(61440).fill(COLORS[0]);
@@ -131,5 +133,40 @@ describe('위기! 찾기', () => {
     WIGI.forEach((row, m) => [...row].forEach((ch, n) => { if (ch === '#') rgb[(48 + m) * 256 + 64 + n] = COLORS[1]; }));
     rgb[50 * 256 + 64 + 31] = COLORS[2];
     expect(findPinch(rgb)).toEqual([{ x: 64, y: 48, extra: [50 * 256 + 95] }]);
+  });
+});
+
+describe('카드 메뉴의 BATTLE·MAP 글씨', () => {
+  const word = (seed0: number) => { seed = seed0; return Array.from({ length: 192 }, (_, i) => (i < 24 ? 0 : rnd(2))).map((v, i) => (i === 24 + 3 ? 1 : v)); };
+  const B = word(11), M = word(12);
+  const t = { battle: fnv(B), map: fnv(M) };
+  const put = (rgb: Int32Array, x: number, y: number, w: number[]) => w.forEach((v, i) => { rgb[(y + Math.floor(i / 24)) * 256 + x + (i % 24)] = v ? COLORS[1] : COLORS[0]; });
+  test('둘 다 있으면 둘 다, 하나만 있으면 하나만 찾는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[0]);
+    put(rgb, 24, 68, B); put(rgb, 48, 68, M);
+    expect(findLabels(rgb, t)).toEqual([{ x: 24, y: 68, word: 'BATTLE', ink: COLORS[1], paper: COLORS[0] }, { x: 48, y: 68, word: 'MAP', ink: COLORS[1], paper: COLORS[0] }]);
+    const one = new Int32Array(61440).fill(COLORS[0]);
+    put(one, 24, 68, B);
+    expect(findLabels(one, t).map((l) => l.word)).toEqual(['BATTLE']);
+  });
+  test('글씨가 없으면 아무것도 찾지 않는다', () => {
+    expect(findLabels(new Int32Array(61440).fill(COLORS[0]), t)).toEqual([]);
+  });
+});
+
+describe('수련장 기둥의 「修」 판', () => {
+  seed = 21;
+  const g = Array.from({ length: 256 }, () => rnd(3));
+  g[0] = 0; g[17] = 1; g[34] = 2;
+  const hash = fnv(g);
+  test('8점 단위 자리의 판을 찾고 세 색을 돌려준다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[3]);
+    g.forEach((v, i) => { rgb[(96 + (i >> 4)) * 256 + 64 + (i & 15)] = COLORS[v]; });
+    expect(findSigns(rgb, hash)).toEqual([{ x: 64, y: 96, outline: COLORS[0], edge: COLORS[1], paper: COLORS[2] }]);
+  });
+  test('모양이 다르면 찾지 않는다', () => {
+    const rgb = new Int32Array(61440).fill(COLORS[3]);
+    g.forEach((v, i) => { rgb[(96 + (i >> 4)) * 256 + 64 + (i & 15)] = COLORS[i === 100 ? (v + 1) % 3 : v]; });
+    expect(findSigns(rgb, hash)).toEqual([]);
   });
 });
