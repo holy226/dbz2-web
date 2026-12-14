@@ -1,6 +1,7 @@
 // 웹 추가(HD 개정판 Cards.cs·Render.cs 이식): 카드·한자 표식·「위기!」를 고해상도(4배)로 그린다.
 import { FONT_FAMILY, line } from '../text/pret';
 import { BACK, type CardHit } from './scan';
+import { scale4x } from './upscale';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -167,10 +168,43 @@ function cardImage(id: number): HTMLCanvasElement | OffscreenCanvas {
   return c;
 }
 
-/** 찾은 카드를 4배 좌표에 그린다. 빛나는 칸은 HD판처럼 금빛 원으로. */
-export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[]): void {
+const backs = new Map<number, HTMLCanvasElement | OffscreenCanvas>();
+
+/** 뒷면은 화면에 있는 원작 그림(32×48)을 그대로 4배로 키워 쓴다(Scale4x). */
+function backImage(rgb: Int32Array, x: number, y: number): HTMLCanvasElement | OffscreenCanvas {
+  const src = new Int32Array(32 * 48);
+  let h = 0x811c9dc5;
+  for (let r = 0; r < 48; r++) {
+    for (let c = 0; c < 32; c++) {
+      const v = rgb[(y + r) * 256 + x + c];
+      src[r * 32 + c] = v;
+      h = Math.imul(h ^ v, 0x01000193) >>> 0;
+    }
+  }
+  let img = backs.get(h);
+  if (!img) {
+    const big = scale4x(src, 32, 48);
+    img = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(128, 192) : Object.assign(document.createElement('canvas'), { width: 128, height: 192 });
+    const g = img.getContext('2d') as Ctx;
+    const data = g.createImageData(128, 192);
+    for (let i = 0; i < big.length; i++) {
+      const v = big[i];
+      data.data[i * 4] = (v >> 16) & 255;
+      data.data[i * 4 + 1] = (v >> 8) & 255;
+      data.data[i * 4 + 2] = v & 255;
+      data.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(data, 0, 0);
+    if (backs.size > 16) backs.clear();
+    backs.set(h, img);
+  }
+  return img;
+}
+
+/** 찾은 카드를 4배 좌표에 그린다. 빛나는 칸은 HD판처럼 금빛 원으로. rgb가 있으면 뒷면은 원작 그림을 키운다. */
+export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[], rgb?: Int32Array): void {
   for (const h of hits) {
-    g.drawImage(cardImage(h.id), h.x * 4, h.y * 4);
+    g.drawImage(h.id === BACK && rgb ? backImage(rgb, h.x, h.y) : cardImage(h.id), h.x * 4, h.y * 4);
     if (!h.glow) continue;
     g.save();
     g.translate(h.x * 4, h.y * 4);
