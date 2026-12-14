@@ -388,6 +388,12 @@ async function main() {
   let goldFace: ImageBitmap | null = null;
   const applySuper = () => { textOverlay.superFace = settings.super ? goldFace : null; loop.draw(); };
   const useGold = async (png: Uint8Array | null) => { goldFace = png ? await loadSuperFace(png) : null; applySuper(); };
+  /** 그림을 처음 받으면 외형을 켠다(각성 장면을 이미 지나간 판도 따로 켤 필요 없게). 메뉴에서 끌 수 있다. */
+  const freshGold = async (png: Uint8Array) => {
+    settings.super = true;
+    await store.putSettings(settings).catch(() => {});
+    await useGold(png);
+  };
   /** 웹 추가: HD판 각성 영상. 있으면 프리저전에서 크리링이 쓰러질 때 틀고, 초사이어인 외형을 켠다. */
   const useAwaken = (bin: Uint8Array | null) => {
     loop.awaken = bin ? new Awaken(bin, () => {
@@ -398,7 +404,7 @@ async function main() {
   };
   const ASSET_KINDS = [
     { name: AWAKEN_NAME, ok: (b: Uint8Array) => !!extractAwaken({ name: AWAKEN_NAME, bytes: b }), use: (b: Uint8Array) => useAwaken(b), label: '각성 영상' },
-    { name: GOLD_NAME, ok: (b: Uint8Array) => !!extractGold({ name: GOLD_NAME, bytes: b }), use: (b: Uint8Array) => void useGold(b), label: '초사이어인 그림' },
+    { name: GOLD_NAME, ok: (b: Uint8Array) => !!extractGold({ name: GOLD_NAME, bytes: b }), use: (b: Uint8Array) => void freshGold(b), label: '초사이어인 그림' },
   ];
   /** HD판 자료를 서버와 맞춘다(대사 파일과 같은 방식). */
   const syncAssets = async (upload: string[] = []) => {
@@ -449,7 +455,7 @@ async function main() {
       }
       if (gold !== null) {
         await store.putAsset(GOLD_NAME, gold);
-        await useGold(gold);
+        await freshGold(gold);
       }
       void syncAssets([...(movie ? [AWAKEN_NAME] : []), ...(gold ? [GOLD_NAME] : [])]);
       toast([t && '대사 파일', movie && '각성 영상', gold && '초사이어인 그림'].filter(Boolean).join('·') + '을 넣었습니다');
