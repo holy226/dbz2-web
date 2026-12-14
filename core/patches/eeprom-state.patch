@@ -1,0 +1,13 @@
+diff --git a/source/core/board/NstBoardBandai24c0x.cpp b/source/core/board/NstBoardBandai24c0x.cpp
+index f14540b..bf8ca1e 100644
+--- a/source/core/board/NstBoardBandai24c0x.cpp
++++ b/source/core/board/NstBoardBandai24c0x.cpp
+@@ -93,7 +93,7 @@ namespace Nes
+ 
+ 								latch.address = data[2] & (size-1);
+ 								latch.data = data[3];
+-								latch.bit = NST_MAX(data[4],8);
++								latch.bit = NST_MIN(data[4],8); // dbz2-web: was NST_MAX, which broke EEPROM transfers across save/load
+ 
+ 								rw = data[5] & 0x80;
+ 								output = data[5] & 0x10;
