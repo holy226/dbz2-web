@@ -73,17 +73,23 @@ function type(g: Ctx, ch: string, x: number, y: number, w: number, h: number, fg
   g.restore();
 }
 
+// 카드 색은 원작(패미컴) 화면 색을 따른다: 크림 테두리·검은 판·연어색 구슬·검은 한자, 뒷면은 연어색 바탕에 보라 용.
+const O_CREAM = '#f7d8a5';
+const O_SALMON = '#ff8170';
+const O_INK = '#000000';
+const O_PURPLE = '#7527fe';
+const O_LIGHT = '#ffd0c4';
+const O_DEEP = '#c8443a';
+
 function orb(g: Ctx, x: number, y: number, val: number): void {
-  disc(g, NIGHT, x, y + 1, 28);
-  disc(g, GOLD, x, y, 26);
+  disc(g, O_INK, x, y + 1, 28);
   g.beginPath();
-  g.arc(x, y, 24, 0, Math.PI * 2);
-  g.fillStyle = grad(g, x - 24, y - 24, 48, 49, C(16773502), C(16742686), 90);
+  g.arc(x, y, 25, 0, Math.PI * 2);
+  g.fillStyle = grad(g, x - 25, y - 25, 50, 50, O_LIGHT, O_SALMON, 90);
   g.fill();
-  ring(g, C(12010518), x, y, 24, 1.8);
-  arc(g, CREAM, 2.3, x - 21, y - 21, 42, 202, 52);
-  const color = C(11081747);
-  if (val === 8) { type(g, 'Z', x, y, 30, 30, color, color); return; }
+  ring(g, O_DEEP, x, y, 25, 1.8);
+  arc(g, '#fff4ee', 2.3, x - 21, y - 21, 42, 202, 52);
+  if (val === 8) { type(g, 'Z', x, y, 30, 30, O_INK, O_INK); return; }
   const at: Record<number, number[]> = {
     1: [0, 0], 2: [0, -9, 0, 9], 3: [0, -10, -10, 7, 10, 7], 4: [-9, -9, 9, -9, -9, 9, 9, 9],
     5: [0, -13, -13, 0, 0, 0, 13, 0, 0, 13], 6: [0, -14, -13, -4, 13, -4, 0, 0, -8, 11, 8, 11],
@@ -91,22 +97,22 @@ function orb(g: Ctx, x: number, y: number, val: number): void {
   };
   const a = at[val] ?? at[7];
   const r = val === 1 ? 14 : val < 4 ? 8 : val === 4 ? 7.5 : 6;
-  for (let i = 0; i < a.length; i += 2) star(g, x + a[i], y + a[i + 1], r, color);
+  for (let i = 0; i < a.length; i += 2) star(g, x + a[i], y + a[i + 1], r, O_INK);
 }
 
 function dragon(g: Ctx): void {
   for (let i = 0; i < 2; i++) {
     g.save();
     if (i === 1) { g.translate(128, 194); g.rotate(Math.PI); }
-    stroke(g, GOLD, 2, [18, 53, 64, 20, 110, 53]);
-    stroke(g, BLUE, 1, [20, 56, 64, 25, 108, 56]);
-    poly(g, GOLD, [64, 31, 69, 38, 64, 45, 59, 38]);
+    stroke(g, O_INK, 2, [18, 53, 64, 20, 110, 53]);
+    stroke(g, O_CREAM, 1, [20, 56, 64, 25, 108, 56]);
+    poly(g, O_INK, [64, 31, 69, 38, 64, 45, 59, 38]);
     g.restore();
   }
-  disc(g, C(16746288), 64, 97, 47);
-  ring(g, CREAM, 64, 97, 48, 2);
-  disc(g, NIGHT, 64, 97, 43);
-  ring(g, GOLD, 64, 97, 37, 1);
+  disc(g, O_INK, 64, 97, 47);
+  ring(g, O_CREAM, 64, 97, 48, 2);
+  disc(g, O_LIGHT, 64, 97, 43);
+  ring(g, O_INK, 64, 97, 37, 1);
   g.beginPath();
   g.moveTo(65, 70);
   g.bezierCurveTo(111, 65, 104, 122, 70, 132);
@@ -114,42 +120,38 @@ function dragon(g: Ctx): void {
   g.bezierCurveTo(85, 115, 64, 121, 51, 122);
   g.bezierCurveTo(62, 114, 78, 103, 68, 96);
   g.closePath();
-  g.fillStyle = grad(g, 44, 63, 59, 73, BLUE, C(1276577), 90);
+  g.fillStyle = grad(g, 44, 63, 59, 73, O_PURPLE, '#3a0f8a', 90);
   g.fill();
-  poly(g, GOLD, [60, 80, 67, 66, 75, 55, 71, 69, 86, 57, 76, 79]);
-  poly(g, BLUE, [70, 74, 91, 72, 82, 81, 96, 80, 82, 91, 94, 92, 79, 98, 76, 104, 65, 99, 54, 105, 36, 106, 29, 99, 45, 88, 49, 79, 62, 80]);
-  poly(g, CREAM, [32, 106, 46, 105, 50, 100, 66, 95, 60, 106, 46, 110, 51, 105, 41, 110]);
-  poly(g, NIGHT, [44, 94, 65, 82, 60, 93, 51, 93]);
-  poly(g, GOLD, [51, 91, 60, 86, 57, 91]);
-  disc(g, NIGHT, 36, 98, 1.7);
-  stroke(g, GOLD, 1.5, [43, 99, 32, 108, 36, 118, 45, 123]);
+  poly(g, O_INK, [60, 80, 67, 66, 75, 55, 71, 69, 86, 57, 76, 79]);
+  poly(g, O_PURPLE, [70, 74, 91, 72, 82, 81, 96, 80, 82, 91, 94, 92, 79, 98, 76, 104, 65, 99, 54, 105, 36, 106, 29, 99, 45, 88, 49, 79, 62, 80]);
+  poly(g, O_CREAM, [32, 106, 46, 105, 50, 100, 66, 95, 60, 106, 46, 110, 51, 105, 41, 110]);
+  poly(g, O_INK, [44, 94, 65, 82, 60, 93, 51, 93]);
+  poly(g, O_CREAM, [51, 91, 60, 86, 57, 91]);
+  disc(g, O_INK, 36, 98, 1.7);
+  stroke(g, O_INK, 1.5, [43, 99, 32, 108, 36, 118, 45, 123]);
 }
 
-/** 카드 한 장(128×192). id 0~319 앞면, 320 뒷면. */
+/** 카드 한 장(128×192). id 0~319 앞면, 320 뒷면. 원작 색. */
 export function paintCard(g: Ctx, id: number): void {
-  path(g, rim(0)); g.closePath(); g.lineWidth = 3; g.strokeStyle = NIGHT; g.stroke();
-  poly(g, grad(g, 0, 0, 128, 192, C(1655396), C(396833), 58), rim(0));
-  path(g, rim(3)); g.closePath(); g.lineWidth = 3; g.strokeStyle = grad(g, 0, 0, 128, 192, CREAM, C(14715685), 45); g.stroke();
-  path(g, rim(8)); g.closePath(); g.lineWidth = 1; g.strokeStyle = C(5145748); g.stroke();
-  if (id === BACK) { dragon(g); return; }
+  const back = id === BACK;
+  path(g, rim(0)); g.closePath(); g.lineWidth = 3; g.strokeStyle = O_INK; g.stroke();
+  poly(g, O_CREAM, rim(0));
+  poly(g, back ? grad(g, 0, 0, 128, 192, '#ff9a8c', O_SALMON, 58) : grad(g, 0, 0, 128, 192, '#1a1a1a', O_INK, 58), rim(7));
+  path(g, rim(11)); g.closePath(); g.lineWidth = 2; g.strokeStyle = back ? O_INK : O_SALMON; g.stroke();
+  if (back) { dragon(g); return; }
   const top = Math.floor(id / 40) + 1;
   const kanji = Math.floor(id / 8) % 5;
   const low = (id % 8) + 1;
-  stroke(g, GOLD, 2, [64, 16, 105, 16, 111, 22, 111, 43]);
-  stroke(g, BLUE, 2, [64, 178, 23, 178, 17, 172, 17, 151]);
-  disc(g, NIGHT, 64, 97, 45);
-  ring(g, C(3433348), 64, 97, 45, 1.5);
-  arc(g, GOLD, 2, 19, 52, 90, 292, 59);
-  arc(g, GOLD, 2, 19, 52, 90, 112, 59);
-  type(g, KANJI[kanji], 64, 97, 65, 60, C(16775383), C(16763234));
+  rounded(g, 26, 59, 76, 76, 6); g.fillStyle = O_INK; g.fill();
+  rounded(g, 29, 62, 70, 70, 4); g.fillStyle = grad(g, 29, 62, 70, 70, '#fde9c6', O_CREAM, 90); g.fill();
+  type(g, KANJI[kanji], 64, 97, 56, 54, '#2a120a', O_INK);
   orb(g, 37, 37, top);
-  disc(g, NIGHT, 91, 157, 27);
-  disc(g, C(1593971), 91, 157, 24);
-  ring(g, BLUE, 91, 157, 25, 2);
-  ring(g, C(3643053), 91, 157, 21, 1);
-  type(g, NUMS[low - 1], 91, 157, 33, 30, '#ffffff', C(12122879));
-  type(g, top === 8 ? 'Z' : String(top), 87, 34, 23, 25, CREAM, GOLD);
-  type(g, low === 8 ? 'Z' : String(low), 41, 160, 23, 25, '#ffffff', BLUE);
+  disc(g, O_INK, 91, 157, 27);
+  g.beginPath(); g.arc(91, 157, 24, 0, Math.PI * 2); g.fillStyle = grad(g, 67, 133, 48, 48, O_LIGHT, O_SALMON, 90); g.fill();
+  ring(g, O_DEEP, 91, 157, 24, 1.5);
+  type(g, NUMS[low - 1], 91, 157, 30, 28, O_INK, '#3a120a');
+  type(g, top === 8 ? 'Z' : String(top), 87, 34, 23, 25, O_CREAM, '#e9b980');
+  type(g, low === 8 ? 'Z' : String(low), 41, 160, 23, 25, O_CREAM, '#e9b980');
 }
 
 const deck = new Map<number, HTMLCanvasElement | OffscreenCanvas>();
@@ -177,7 +179,7 @@ export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[]): void {
       const cx = j === 1 ? 64 : j === 0 ? 37 : 91;
       const cy = j === 1 ? 97 : j === 0 ? 37 : 157;
       const r = j === 1 ? 42 : 27;
-      if (h.unseen) { g.fillStyle = NIGHT; g.fillRect(12, cy - r - 2, 104, r * 2 + 4); }
+      if (h.unseen) { g.fillStyle = O_INK; g.fillRect(12, cy - r - 2, 104, r * 2 + 4); }
       disc(g, 'rgba(255,224,105,0.165)', cx, cy, r);
       ring(g, GOLD, cx, cy, r, 3);
     }
