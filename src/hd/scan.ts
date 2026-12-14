@@ -10,6 +10,10 @@ export interface Tables {
   frame: number;
   /** 카드 뒷면 32×48 해시. */
   back: number;
+  /** 가운데 한자 8~12의 오른쪽 반쪽(16×8) 해시. 중력 수련 칸에서 왼쪽이 가려진 카드용. */
+  halves: number[];
+  /** 중력 수련 특수 카드 가운데(16~31줄, 16~23칸) 검은 점 해시: 0 중, 1 悟, 2 惑. */
+  marks: number[];
 }
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -21,11 +25,16 @@ export const TABLES: Tables = {
   frameMask: b64('AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD///8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP///wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA'),
   frame: 0x604c9543,
   back: 0xa0db0054,
+  halves: [0xc3b19717, 0xb735a6f0, 0x49d901c9, 0x73a69370, 0x01b15dfe],
+  marks: [3114750989, 2783395307, 234835509],
 };
+
+/** 특수 카드 가운데 글자(HD판 Cards.Stack). */
+export const MARKS = '중悟惑';
 
 export const BACK = 320;
 
-export interface CardHit { x: number; y: number; id: number; glow: number; unseen: boolean }
+export interface CardHit { x: number; y: number; id: number; glow: number; unseen: boolean; mark?: number }
 
 const BAD = -1;
 
@@ -147,7 +156,33 @@ export class CardScanner {
         p += 31;
       }
     }
+    // 중력 수련 칸(HD판 Cards.Stack): 일반 카드로 안 읽히는 특수 카드·가려진 카드.
+    for (let y = 64; y <= 96; y += 16) {
+      for (let x = 64; x <= 160; x += 16) {
+        if (out.some((h) => h.x === x && h.y === y)) continue;
+        const r = this.stackAt(rgb, y * 256 + x);
+        if (r) out.push(r.mark >= 0 ? { x, y, id: r.id, glow: 0, unseen: false, mark: r.mark } : { x, y, id: r.id, glow: 0, unseen: false });
+      }
+    }
     return out;
+  }
+
+  /** 중력 수련 칸 한 자리. 위·아래 무늬는 맞는데 가운데가 다른 카드. 뒷면은 원작 도트 그대로 두므로 읽지 않는다. */
+  private stackAt(rgb: Int32Array, p: number): { id: number; mark: number } | null {
+    const a = rgb[p + 259];
+    const b = rgb[p];
+    if (b === a || rgb[p + 281] !== a || rgb[p + 28] !== b || rgb[p + 788] === b) return null;
+    this.pal = [rgb[p + 12061], a, rgb[p + 1043], b];
+    const top = this.face(rgb, p, 0, 8);
+    const low = this.face(rgb, p + 8208, 13, 8);
+    if (top < 0 || low < 0) return null;
+    let h = 0;
+    for (let r = 16; r < 32; r++) for (let c = 16; c < 24; c++) h = Math.imul(h ^ ((rgb[p + r * 256 + c] & 0xffffff) === 0 ? 1 : 0), 16777619) >>> 0;
+    const m = this.t.marks.indexOf(h);
+    if (m >= 0) return { id: top * 40 + low, mark: m };
+    const half = this.hashBox(rgb, p + 4112, 8, 16);
+    const k = half === BAD ? -1 : this.t.halves.indexOf(half);
+    return k >= 0 ? { id: (top * 5 + k) * 8 + low, mark: -1 } : null;
   }
 
   /** 캐릭터 얼굴 아래 한자 표식(32×17). 전투 화면(y=208)·상태창(32,144) 등 8칸 단위 어디든. 0~4 = 魔必界惑亀. */

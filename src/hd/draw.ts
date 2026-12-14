@@ -1,6 +1,6 @@
 // 웹 추가(HD 개정판 Cards.cs·Render.cs 이식): 카드·한자 표식·「위기!」를 고해상도(4배)로 그린다.
 import { FONT_FAMILY, line } from '../text/pret';
-import { BACK, type CardHit } from './scan';
+import { BACK, MARKS, type CardHit } from './scan';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -131,8 +131,8 @@ function dragon(g: Ctx): void {
   stroke(g, O_INK, 1.5, [43, 99, 32, 108, 36, 118, 45, 123]);
 }
 
-/** 카드 한 장(128×192). id 0~319 앞면, 320 뒷면. 원작 색. */
-export function paintCard(g: Ctx, id: number): void {
+/** 카드 한 장(128×192). id 0~319 앞면, 320 뒷면. 원작 색. mark(0 중, 1 悟, 2 惑)는 중력 수련 특수 카드: 가운데 글자만 바꾸고 원작처럼 모서리 숫자가 없다. */
+export function paintCard(g: Ctx, id: number, mark?: number): void {
   const back = id === BACK;
   path(g, rim(0)); g.closePath(); g.lineWidth = 3; g.strokeStyle = O_INK; g.stroke();
   poly(g, O_CREAM, rim(0));
@@ -144,25 +144,27 @@ export function paintCard(g: Ctx, id: number): void {
   const low = (id % 8) + 1;
   rounded(g, 26, 59, 76, 76, 6); g.fillStyle = O_INK; g.fill();
   rounded(g, 29, 62, 70, 70, 4); g.fillStyle = grad(g, 29, 62, 70, 70, '#fde9c6', O_CREAM, 90); g.fill();
-  type(g, KANJI[kanji], 64, 97, 56, 54, '#2a120a', O_INK);
+  type(g, mark === undefined ? KANJI[kanji] : MARKS[mark], 64, 97, 56, 54, '#2a120a', O_INK);
   orb(g, 37, 37, top);
   disc(g, O_INK, 91, 157, 27);
   g.beginPath(); g.arc(91, 157, 24, 0, Math.PI * 2); g.fillStyle = grad(g, 67, 133, 48, 48, O_LIGHT, O_SALMON, 90); g.fill();
   ring(g, O_DEEP, 91, 157, 24, 1.5);
   type(g, NUMS[low - 1], 91, 157, 30, 28, O_INK, '#3a120a');
+  if (mark !== undefined) return;
   type(g, top === 8 ? 'Z' : String(top), 87, 34, 23, 25, O_CREAM, '#e9b980');
   type(g, low === 8 ? 'Z' : String(low), 41, 160, 23, 25, O_CREAM, '#e9b980');
 }
 
 const deck = new Map<number, HTMLCanvasElement | OffscreenCanvas>();
 
-function cardImage(id: number): HTMLCanvasElement | OffscreenCanvas {
-  let c = deck.get(id);
+function cardImage(id: number, mark?: number): HTMLCanvasElement | OffscreenCanvas {
+  const key = mark === undefined ? id : 1000 * (mark + 1) + id;
+  let c = deck.get(key);
   if (!c) {
     c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(128, 192) : Object.assign(document.createElement('canvas'), { width: 128, height: 192 });
     const g = c.getContext('2d') as Ctx;
-    paintCard(g, id);
-    deck.set(id, c);
+    paintCard(g, id, mark);
+    deck.set(key, c);
   }
   return c;
 }
@@ -171,7 +173,7 @@ function cardImage(id: number): HTMLCanvasElement | OffscreenCanvas {
 export function drawCards(g: CanvasRenderingContext2D, hits: CardHit[]): void {
   for (const h of hits) {
     if (h.id === BACK) continue;
-    g.drawImage(cardImage(h.id), h.x * 4, h.y * 4);
+    g.drawImage(cardImage(h.id, h.mark), h.x * 4, h.y * 4);
     if (!h.glow) continue;
     g.save();
     g.translate(h.x * 4, h.y * 4);

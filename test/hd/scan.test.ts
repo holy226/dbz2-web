@@ -9,6 +9,7 @@ const rnd = (n: number) => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) %
 const faces: number[][] = Array.from({ length: 21 }, (_, i) => Array.from({ length: 256 }, () => (i >= 8 && i <= 12 ? rnd(2) : rnd(4))));
 for (let i = 0; i < 8; i++) { faces[i][0] = 3; faces[i][16 + 3] = 1; }
 for (let i = 8; i <= 12; i++) faces[i][0] = 1;
+for (let i = 13; i < 21; i++) faces[i][15 * 16 + 13] = 0; // 맨 아래 줄 (47, 29) = 색 0(HD Stack 팔레트 기준점)
 const COLORS = [0xff112233 | 0, 0xff445566 | 0, 0xff778899 | 0, 0xffaabbcc | 0];
 
 function card(top: number, mid: number, low: number): number[] {
@@ -27,7 +28,8 @@ const inFace = (i: number) => {
 const mask = new Uint8Array(192);
 for (let i = 0; i < 1536; i++) if (!inFace(i)) mask[i >> 3] |= 1 << (i & 7);
 const frameVals = card(0, 0, 0).filter((_, i) => !inFace(i));
-const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234 };
+const halves = faces.slice(8, 13).map((f) => fnv(f.filter((_, i) => (i & 15) >= 8)));
+const T: Tables = { faces: faces.map(fnv), frameMask: mask, frame: fnv(frameVals), back: 0x1234, halves, marks: [1, 2, 3] };
 
 function paint(rgb: Int32Array, x: number, y: number, g: number[]) {
   g.forEach((v, i) => { rgb[(y + (i >> 5)) * 256 + x + (i & 31)] = COLORS[v]; });
@@ -61,6 +63,41 @@ describe('카드 찾기', () => {
     s.cards(rgb);
     for (let r = 16; r < 32; r++) for (let c = 8; c < 24; c++) rgb[(100 + r) * 256 + 40 + c] = 0xffffffff | 0;
     expect(s.cards(rgb)).toEqual([{ x: 40, y: 100, id: (2 * 5 + 3) * 8 + 5, glow: 2, unseen: false }]);
+  });
+});
+
+describe('중력 수련 칸의 카드', () => {
+  const BLACK = 0xff000000 | 0;
+  /** 가운데(16~31줄, 16~23칸) 검은 점 무늬 해시(HD Stack과 같은 계산). */
+  const markHash = (rgb: Int32Array, p: number) => {
+    let h = 0;
+    for (let r = 16; r < 32; r++) for (let c = 16; c < 24; c++) h = Math.imul(h ^ ((rgb[p + r * 256 + c] & 0xffffff) === 0 ? 1 : 0), 16777619) >>> 0;
+    return h;
+  };
+  function special(x: number, y: number): Int32Array {
+    const rgb = new Int32Array(61440);
+    const g = card(2, 0, 5);
+    for (let r = 16; r < 32; r++) for (let c = 8; c < 24; c++) g[r * 32 + c] = 1;
+    paint(rgb, x, y, g);
+    for (const [r, c] of [[18, 17], [20, 20], [25, 22], [30, 16]]) rgb[(y + r) * 256 + x + c] = BLACK;
+    return rgb;
+  }
+  test('가운데가 悟·중·惑인 특수 카드를 위·아래 무늬와 가운데 검은 점으로 읽는다', () => {
+    const rgb = special(96, 64);
+    const t = { ...T, marks: [11, markHash(rgb, 64 * 256 + 96), 33] };
+    expect(new CardScanner(t).cards(rgb)).toEqual([{ x: 96, y: 64, id: 2 * 40 + 5, glow: 0, unseen: false, mark: 1 }]);
+  });
+  test('칸 밖에 있으면 특수 카드로 보지 않는다', () => {
+    const rgb = special(40, 100);
+    const t = { ...T, marks: [11, markHash(rgb, 100 * 256 + 40), 33] };
+    expect(new CardScanner(t).cards(rgb)).toEqual([]);
+  });
+  test('가운데 한자 왼쪽이 가려져도 오른쪽 반쪽으로 읽는다', () => {
+    const rgb = new Int32Array(61440);
+    const g = card(3, 2, 6);
+    for (let r = 16; r < 32; r++) for (let c = 8; c < 16; c++) g[r * 32 + c] = (r + c) % 4;
+    paint(rgb, 64, 80, g);
+    expect(new CardScanner(T).cards(rgb)).toEqual([{ x: 64, y: 80, id: (3 * 5 + 2) * 8 + 6, glow: 0, unseen: false }]);
   });
 });
 
