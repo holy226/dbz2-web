@@ -45,25 +45,38 @@ export function partyTable<T extends Job>(jobs: T[]): T[] {
   return out;
 }
 
-/** 웹 추가: 필살기 창(「필살기」「소모BE」 제목). 기술 이름은 왼쪽 정렬(한 줄에 나뉜 이름은 합침), 표 글자 크기는 하나로. */
+/** 웹 추가: 필살기 창(「필살기」「소모BE」 제목). 기술 이름은 왼쪽 정렬(한 줄에 나뉜 이름은 합침), 표 글자 크기는 하나로.
+ *  소모량은 이름에 붙어 읽혔어도(「…파100」) 떼어 내고, 모두 「소모BE」 오른쪽 끝에 맞춘다. 이름은 소모량 앞까지 쓴다. */
 export function skillTable<T extends Job>(jobs: T[]): T[] {
   const cost = jobs.find((j) => j.text === '소모BE');
   const title = jobs.find((j) => j.y === cost?.y && j.text.includes('필살기'));
   if (!cost || !title) return jobs;
-  const inTable = (j: T) => j.y >= cost.y && j.x >= title.x - 3;
-  const isName = (j: T) => inTable(j) && j.y > cost.y && !/^\d+$/.test(j.text);
-  const names = jobs.filter(isName);
+  const inTable = (j: T) => j.y > cost.y && j.x >= title.x - 3;
+  const isNum = (j: T) => /^\d+$/.test(j.text);
+  const col = cost.right;
+  const split: T[] = [];
+  const glued = new Set<number>();
+  for (const j of jobs) {
+    const m = inTable(j) ? /^(.*[가-힣])(\d{2,})$/.exec(j.text) : null;
+    if (!m) { split.push(j); continue; }
+    const cut = j.right - m[2].length;
+    split.push({ ...j, text: m[1], right: cut }, { ...j, text: m[2], x: cut });
+    glued.add(j.y);
+  }
+  const names = split.filter((j) => inTable(j) && !isNum(j));
   const left = Math.min(...names.map((j) => j.x));
   const size = 33;
   const out: T[] = [];
-  for (const j of jobs) {
+  for (const j of split) {
+    if (j === cost || (j.y === cost.y && j.x >= title.x - 3)) { out.push(j.y === cost.y ? { ...j, size } : j); continue; }
     if (!inTable(j)) { out.push(j); continue; }
-    if (!isName(j)) { out.push({ ...j, size }); continue; }
+    if (isNum(j)) { out.push({ ...j, x: col - j.text.length, right: col, size }); continue; }
     const row = names.filter((k) => k.y === j.y).sort((a, b) => a.x - b.x);
     if (row[0] !== j) continue; // 뒤 조각은 첫 조각에 합친다
     const text = row.map((k) => k.text).join('・');
-    const right = Math.max(...row.map((k) => k.right));
-    out.push({ ...j, text, x: left, right, size, align: 'left', ...(row.length > 1 ? { refill: true } : {}) });
+    const num = split.find((k) => k.y === j.y && inTable(k) && isNum(k));
+    const right = num ? col - num.text.length : Math.max(...row.map((k) => k.right));
+    out.push({ ...j, text, x: left, right, size, align: 'left', ...(row.length > 1 || glued.has(j.y) ? { refill: true } : {}) });
   }
   return out;
 }

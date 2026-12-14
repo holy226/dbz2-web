@@ -51,6 +51,7 @@ describe('동료 목록 표', () => {
 });
 
 import { battleTable, skillTable } from '../../src/text/status';
+import { fitWidth, fixRom } from '../../src/text/pret';
 
 describe('필살기 창', () => {
   // 실제 전투 화면(천진반)의 글자 위치
@@ -68,7 +69,7 @@ describe('필살기 창', () => {
   });
   test('한 줄에 둘로 나뉜 이름(사신권・기공포)은 하나로 합쳐 겹치지 않는다', () => {
     const row = skillTable(rows).filter((j) => j.y === 12 && j.x > 8 && !/^\d+$/.test(j.text));
-    expect(row.map((j) => [j.text, j.x, j.right, j.refill])).toEqual([['4신권・기공포', 10, 20, true]]);
+    expect(row.map((j) => [j.text, j.x, j.right, j.refill])).toEqual([['4신권・기공포', 10, 26, true]]);
   });
   test('표 글자 크기는 하나로', () => {
     expect(new Set(skillTable(rows).filter((j) => j.x > 8).map((j) => j.size))).toEqual(new Set([33]));
@@ -77,6 +78,33 @@ describe('필살기 창', () => {
     const out = skillTable(rows);
     expect(out.find((j) => j.text === 'BE')).toEqual(rows[6]);
     expect(out.find((j) => j.text === '60' && j.x === 5)).toEqual(rows[10]);
+  });
+  test('아래쪽 줄(y=14)에 이름과 붙은 소모량(…파100)도 떼어 소모BE 칸 오른쪽 끝에 맞춘다', () => {
+    const out = skillTable([...rows.slice(0, 2), J('계왕권3배', 10, 15, 14), J('에네르기파100', 16, 24, 14)]);
+    const row = out.filter((j) => j.y === 14);
+    expect(row.map((j) => [j.text, j.x, j.right])).toEqual([['계왕권3배・에네르기파', 10, 26], ['100', 26, 29]]);
+  });
+  test('떨어져 있어도 소모량은 모두 소모BE 칸 오른쪽 끝에 맞춘다', () => {
+    const out = skillTable([...rows.slice(0, 2), J('원기옥', 10, 14, 8), J('60', 20, 22, 8)]);
+    expect(out.filter((j) => j.y === 8).map((j) => [j.text, j.x, j.right])).toEqual([['원기옥', 10, 27], ['60', 27, 29]]);
+  });
+  test('전수검사: 모든 기술 이름 조합(붙은 숫자 포함)이 숫자와 겹치지 않고 칸 안에 들어간다', () => {
+    const names = ['빔 건', '연발 기공파', '초에네르기파', '폭발마광포', '4신권', '태양권', '스타퍼', '소기탄', '이레져 건', '계왕권',
+      '계왕권3배', '계왕권10배', '계왕권20배', '개리크포', '원기옥', '수퍼원기옥', '입에서광선', '크래셔 볼', '마관광살포', '마섬광',
+      '확산에네르기파', '에네르기파', '기원참', '체인지', '폭발파', '에스퍼'];
+    const bad: string[] = [];
+    for (const a of names) for (const b of ['', ...names]) for (const y of [6, 8, 10, 12, 14, 15]) for (const glue of [false, true]) {
+      const cost = '140';
+      const pieces = b ? [J(a, 10, 10 + a.length, y), J(b + (glue ? cost : ''), 11 + a.length, 11 + a.length + b.length + (glue ? 3 : 0), y)]
+        : [J(a + (glue ? cost : ''), 10, 10 + a.length + (glue ? 3 : 0), y)];
+      const out = skillTable([...rows.slice(0, 2), ...pieces, ...(glue ? [] : [J(cost, 26, 29, y)])]).filter((j) => j.y === y);
+      const num = out.find((j) => /^\d+$/.test(j.text));
+      const name = out.find((j) => !/^\d+$/.test(j.text));
+      const text = fixRom(name?.text ?? '');
+      if (out.length !== 2 || !num || !name || num.text !== cost || num.right !== 29 || name.right > num.x
+        || fitWidth(text, 33) > (name.right - name.x) * 32 - 2) bad.push(`${a}/${b}/${y}/${glue}`);
+    }
+    expect(bad).toEqual([]);
   });
   test('소모BE 제목이 없으면 그대로', () => {
     const jobs = [J('사신권', 12, 18, 8)];
