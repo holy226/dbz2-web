@@ -26,7 +26,7 @@ function tiles(rows: string[]): Uint8Array {
   return out;
 }
 
-const WIGI = [
+export const WIGI = [
     '...###....#..#######.#...##.....',
     '..#...#...#........#.#...##.....',
     '...###....#........#.#...##.....',

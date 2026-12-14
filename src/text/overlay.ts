@@ -6,12 +6,15 @@ import { Hangul } from './hangul';
 import { FONT_FAMILY } from './pret';
 import type { Run } from './rewrite';
 import { covers, drawTitle, titleJobs } from './title';
+import { CardScanner, findPinch } from '../hd/scan';
+import { drawCards, drawPinch, drawSchools } from '../hd/draw';
 
 export type TextMode = 'hd' | 'original';
 
 export class TextOverlay {
   mode: TextMode = 'hd';
   private hangul = new Hangul();
+  private cards = new CardScanner();
   private dialogue = new Dialogue();
   private caption: Caption | null = null;
   private typing = false;
@@ -30,6 +33,7 @@ export class TextOverlay {
   /** 상태를 불러온 직후 부른다. */
   reset(): void {
     this.dialogue.reset();
+    this.cards.reset();
     this.caption?.reset();
     this.typing = false;
     this.oldLines = new Set();
@@ -76,6 +80,10 @@ export class TextOverlay {
       this.hangul.hide = title.length > 0 ? (j) => covers(title, j) || !!oldHide?.(j) : oldHide;
       this.hangul.draw(ctx, rgb);
       drawTitle(ctx, rgb, title);
+      // 웹 추가(HD판 이식): 카드·캐릭터 아래 한자 표식·「위기!」를 고해상도로.
+      drawCards(ctx, this.cards.cards(rgb));
+      drawSchools(ctx, this.cards.schools(rgb));
+      drawPinch(ctx, rgb, findPinch(rgb));
       if (!c) return;
       c.find(rgb, ram);
       // 다듬은 대사가 덮고 있던 원문 줄을 기억해 둔다. 페이지가 넘어가며 패미컴이 그 줄들을
